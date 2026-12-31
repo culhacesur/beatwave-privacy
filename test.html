@@ -1,0 +1,3250 @@
+<!DOCTYPE html>
+<html lang="tr" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>BeatWave Studio — Audio Visualizer & Music Video Creator</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@700;900&family=Inter:wght@400;500;600;700;800;900&family=Montserrat:wght@700;900&family=Orbitron:wght@700;900&family=Playfair+Display:wght@700;900&display=swap" rel="stylesheet">
+    <style>
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #090b10;
+            color: #f3f4f6;
+            margin: 0;
+            overflow-x: hidden;
+            user-select: none;
+        }
+        /* Özel Kaydırma Çubuğu */
+        ::-webkit-scrollbar { width: 5px; height: 5px; }
+        ::-webkit-scrollbar-track { background: #0d1017; }
+        ::-webkit-scrollbar-thumb { background: #262d3d; border-radius: 99px; }
+        ::-webkit-scrollbar-thumb:hover { background: #f59e0b; }
+
+        /* Range Slider Stili */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #1f2636;
+            height: 6px;
+            border-radius: 99px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 17px;
+            height: 17px;
+            border-radius: 50%;
+            background: #f59e0b;
+            border: 2px solid #fff;
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.6);
+        }
+
+        /* Akıllı Küçülen Önizleme Geçişi */
+        #previewWrapper {
+            transition: height 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+        }
+        #previewWrapper.mini-mode {
+            height: 112px !important;
+        }
+
+        /* Dama Tahtası Şeffaflık Önizleme */
+        .checkerboard-bg {
+            background-color: #111622;
+            background-image:
+                linear-gradient(45deg, #1d2436 25%, transparent 25%),
+                linear-gradient(-45deg, #1d2436 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #1d2436 75%),
+                linear-gradient(-45deg, transparent 75%, #1d2436 75%);
+            background-size: 12px 12px;
+            background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+        }
+
+        @keyframes pulseGlow {
+            0%, 100% { box-shadow: 0 0 12px rgba(245, 158, 11, 0.25); }
+            50% { box-shadow: 0 0 22px rgba(245, 158, 11, 0.55); }
+        }
+        .pro-glow { animation: pulseGlow 2.4s infinite ease-in-out; }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col lg:flex-row">
+
+    <!-- Bildirim Mesajı (Toast) -->
+    <div id="toastBox" class="fixed top-14 left-1/2 -translate-x-1/2 z-50 hidden bg-[#141926]/95 border border-amber-500/70 text-white px-4 py-2.5 rounded-2xl shadow-2xl backdrop-blur-md flex items-center gap-2.5 max-w-[92vw]">
+        <span id="toastIcon" class="text-base">✨</span>
+        <span id="toastText" class="text-xs font-semibold"></span>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- ÜST / SAĞ: SABİT ÖNİZLEME SAHNESİ (16:9 & 9:16 + MINI-PLAYER)         -->
+    <!-- ===================================================================== -->
+    <section id="stageSection" class="order-1 lg:order-2 sticky top-0 z-30 lg:static flex-1 flex flex-col bg-[#080a0f] border-b lg:border-b-0 border-zinc-800/90 shadow-2xl lg:h-screen">
+
+        <!-- Üst Araç Çubuğu -->
+        <header class="bg-[#0e121b] border-b border-zinc-800/80 px-3 sm:px-5 py-2 flex items-center justify-between gap-2 shrink-0">
+            <!-- Marka & Çözünürlük Rozeti -->
+            <div class="flex items-center gap-2 min-w-0">
+                <div class="w-8 h-8 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center shadow shrink-0">
+                    <svg class="w-4 h-4 text-zinc-950" fill="currentColor" viewBox="0 0 24 24"><path d="M3 10h2v4H3v-4zm4-4h2v12H7V6zm4-3h2v18h-2V3zm4 5h2v8h-2V8zm4 3h2v2h-2v-2z"/></svg>
+                </div>
+                <div class="truncate">
+                    <div class="flex items-center gap-1.5">
+                        <h1 class="text-xs sm:text-sm font-black tracking-tight text-white">BeatWave <span class="text-amber-400">Studio</span></h1>
+                        <span id="planHeaderBadge" class="text-[9px] font-black px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300">FREE</span>
+                    </div>
+                    <p id="resIndicator" class="text-[10px] text-zinc-400 truncate">1280×720 • 30 FPS (16:9)</p>
+                </div>
+            </div>
+
+            <!-- 16:9 & 9:16 En-Boy Seçici -->
+            <div class="flex items-center bg-[#080a0f] p-1 rounded-xl border border-zinc-800 shrink-0">
+                <button type="button" data-ratio="16:9" class="ratio-btn px-2 py-1 rounded-lg bg-amber-500 text-zinc-950 text-[10px] font-extrabold transition">16:9</button>
+                <button type="button" data-ratio="9:16" class="ratio-btn px-2 py-1 rounded-lg text-zinc-400 hover:text-white text-[10px] font-bold transition">9:16</button>
+            </div>
+
+            <!-- Sağ Aksiyonlar: Mıknatıs, PRO, Dil -->
+            <div class="flex items-center gap-1.5 shrink-0">
+                <button id="magnetToggleBtn" type="button" title="Mıknatıs Hizalama" class="flex items-center gap-1 px-2 py-1.5 rounded-xl bg-amber-500/15 border border-amber-500/50 text-amber-300 text-[10px] font-extrabold transition">
+                    <span>🧲</span>
+                    <span class="hidden sm:inline" data-i18n="magnetLabel">Mıknatıs</span>
+                </button>
+
+                <button id="openPaywallHeaderBtn" type="button" class="pro-glow px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-amber-400 to-orange-500 text-zinc-950 text-[10px] font-black transition">
+                    ♛ PRO
+                </button>
+
+                <button id="langToggleBtn" type="button" class="px-2 py-1.5 rounded-xl bg-[#181f2e] hover:bg-[#222b3f] border border-zinc-700 text-[10px] font-extrabold text-zinc-200 transition">
+                    🌐 TR
+                </button>
+            </div>
+        </header>
+
+        <!-- Önizleme Canvas Konteyneri (Dropdown açılınca mini-mode olur) -->
+        <div id="previewWrapper" class="w-full h-[225px] sm:h-[290px] lg:h-auto lg:flex-1 bg-[#05060a] relative flex items-center justify-center p-2.5 sm:p-4 overflow-hidden">
+            <canvas id="studioCanvas" class="max-w-full max-h-full rounded-xl border border-zinc-800/90 shadow-[0_0_40px_rgba(0,0,0,0.9)] bg-black touch-none cursor-grab active:cursor-grabbing"></canvas>
+
+            <!-- Etkileşim İpucu & Seçili Katman Rozeti -->
+            <div id="canvasGestureHint" class="pointer-events-none absolute bottom-3 left-1/2 -translate-x-1/2 bg-[#0e121b]/85 border border-zinc-700/80 backdrop-blur-md px-3 py-1 rounded-full text-[10px] text-zinc-300 whitespace-nowrap flex items-center gap-2 shadow-lg">
+                <span id="selectedLayerTag" class="font-bold text-amber-400">👆 Dokun & Sürükle</span>
+                <span class="text-zinc-600">|</span>
+                <span data-i18n="pinchHint">2 Parmak / Tekerlek: Boyut</span>
+            </div>
+        </div>
+
+        <!-- Alt Ses Oynatıcı & Hızlı Demo Ritim Barı -->
+        <div class="bg-[#0e121b] border-t border-zinc-800/80 px-3 sm:px-5 py-2 flex items-center gap-2.5 shrink-0">
+            <button id="playPauseBtn" type="button" class="w-9 h-9 rounded-full bg-amber-500 hover:bg-amber-400 text-zinc-950 flex items-center justify-center shadow shrink-0 transition">
+                <svg id="playIcon" class="w-4 h-4 ml-0.5" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                <svg id="pauseIcon" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+            </button>
+
+            <div class="flex-1 flex items-center gap-2 min-w-0">
+                <span id="timeCurrent" class="text-[10px] font-mono text-zinc-400 w-8 text-right">00:00</span>
+                <input type="range" id="seekBar" min="0" max="100" value="0" step="0.1" class="flex-1">
+                <span id="timeTotal" class="text-[10px] font-mono text-zinc-400 w-8">00:00</span>
+            </div>
+
+            <button id="demoBeatBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-[#182030] hover:bg-[#222d42] border border-amber-500/40 text-amber-300 text-[10px] font-extrabold shrink-0 transition flex items-center gap-1">
+                <span>🥁</span>
+                <span id="demoBeatLabel" data-i18n="demoBeatPlay">Demo Ritmi Çal</span>
+            </button>
+        </div>
+    </section>
+
+    <!-- ===================================================================== -->
+    <!-- ALT / SOL: KONTROL PANELİ (50 EFEKT, YAZI, LOGO, ARKA PLAN, EXPORT)   -->
+    <!-- ===================================================================== -->
+    <aside class="order-2 lg:order-1 w-full lg:w-[445px] xl:w-[475px] bg-[#0b0e15] lg:border-r border-zinc-800/90 flex flex-col lg:h-screen lg:overflow-y-auto shrink-0">
+
+        <div class="p-3.5 sm:p-4 space-y-4 pb-24">
+
+            <!-- 1. MÜZİK DOSYASI YÜKLEME -->
+            <section class="bg-[#121722] border border-zinc-800/90 rounded-2xl p-3.5 space-y-2.5">
+                <div class="flex items-center justify-between">
+                    <h2 data-i18n="secAudio" class="text-xs font-extrabold uppercase tracking-wider text-amber-400">1. Müzik Kaynağı</h2>
+                    <span class="text-[10px] text-zinc-400">MP3 • WAV • M4A • OGG</span>
+                </div>
+                <div class="flex items-center gap-2">
+                    <label class="flex-1 cursor-pointer bg-amber-500 hover:bg-amber-400 text-zinc-950 font-extrabold text-xs py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 shadow transition">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                        <span data-i18n="uploadSong">Şarkı Seç / Yükle</span>
+                        <input type="file" id="audioInput" accept="audio/*,.mp3,.wav,.m4a,.ogg" class="hidden">
+                    </label>
+                </div>
+                <p id="loadedAudioName" class="text-[11px] text-zinc-400 bg-[#080a0f] px-3 py-2 rounded-xl border border-zinc-800/80 truncate">
+                    Şarkı yüklenmedi — Hemen test için "Demo Ritmi Çal" butonuna basın
+                </p>
+            </section>
+
+            <!-- 2. 50 VISUALIZER STİLİ (CANLI THUMBNAIL AÇILIR MENÜ + AKILLI KÜÇÜLME) -->
+            <section id="visualizerCard" class="bg-[#121722] border border-zinc-800/90 rounded-2xl p-3.5 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 data-i18n="secVis" class="text-xs font-extrabold uppercase tracking-wider text-amber-400">2. Visualizer Efekti (50 Stil)</h2>
+                    <button type="button" id="centerVisBtn" data-i18n="centerReset" class="text-[11px] text-amber-400 hover:underline font-bold">Merkezle</button>
+                </div>
+
+                <!-- Açılır Liste Tetikleyici Butonu -->
+                <div class="relative">
+                    <button id="visDropdownBtn" type="button" class="w-full bg-[#080a0f] hover:bg-[#0d111a] border border-amber-500/60 rounded-2xl p-2 flex items-center justify-between gap-2.5 transition shadow-lg">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <canvas id="activeVisThumbCanvas" width="64" height="36" class="w-16 h-9 rounded-lg border border-zinc-700 bg-black shrink-0"></canvas>
+                            <div class="text-left min-w-0">
+                                <div class="flex items-center gap-1.5">
+                                    <span id="activeVisNumber" class="text-[10px] font-mono font-extrabold text-amber-400">#01</span>
+                                    <span id="activeVisTitle" class="text-xs font-extrabold text-white truncate">Dairesel Hale</span>
+                                </div>
+                                <div id="activeVisCategory" class="text-[10px] text-zinc-400 truncate">Temel & Spektrum</div>
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0 pr-1">
+                            <span id="activeVisTierBadge" class="text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300">FREE</span>
+                            <svg id="visChevronIcon" class="w-4 h-4 text-amber-400 transition-transform duration-200" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"/></svg>
+                        </div>
+                    </button>
+
+                    <!-- 50 Efekt Açılır Paneli (Açılınca üst önizleme otomatik küçülür) -->
+                    <div id="visDropdownPanel" class="hidden mt-2 bg-[#0a0d14] border border-zinc-700 rounded-2xl shadow-2xl overflow-hidden">
+                        <div class="p-2.5 bg-[#121722] border-b border-zinc-800 space-y-2">
+                            <div class="flex items-center gap-2">
+                                <input type="text" id="visSearchBox" placeholder="Efekt ara (Plak, Tünel, Ateş, DNA, Lazer)..." class="flex-1 bg-[#080a0f] border border-zinc-700 rounded-xl px-3 py-1.5 text-xs text-white focus:outline-none focus:border-amber-500">
+                                <button id="closeVisDropdownBtn" type="button" class="px-2.5 py-1.5 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-xs font-bold text-zinc-200">✕</button>
+                            </div>
+                            <div class="grid grid-cols-3 gap-1">
+                                <button type="button" data-filter="all" class="vis-filter-tab py-1 rounded-lg bg-amber-500 text-zinc-950 text-[10px] font-extrabold">Tümü (50)</button>
+                                <button type="button" data-filter="free" class="vis-filter-tab py-1 rounded-lg bg-[#080a0f] text-zinc-300 text-[10px] font-semibold">Ücretsiz (10)</button>
+                                <button type="button" data-filter="pro" class="vis-filter-tab py-1 rounded-lg bg-[#080a0f] text-amber-400 text-[10px] font-bold">♛ PRO (40)</button>
+                            </div>
+                        </div>
+                        <div id="visListContainer" class="max-h-[52vh] overflow-y-auto divide-y divide-zinc-800/60"></div>
+                    </div>
+                </div>
+
+                <!-- Renk Paletleri -->
+                <div>
+                    <label data-i18n="lblPalette" class="block text-[11px] text-zinc-400 mb-1.5">Renk Teması</label>
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button type="button" data-pal="gold" class="pal-btn flex items-center gap-1.5 px-2 py-2 rounded-xl border border-amber-500 bg-[#1a2130] text-[10px] font-bold text-white">
+                            <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-tr from-amber-600 to-yellow-200 shrink-0"></span>
+                            <span class="truncate">Altın & Bakır</span>
+                        </button>
+                        <button type="button" data-pal="cyan" class="pal-btn flex items-center gap-1.5 px-2 py-2 rounded-xl border border-zinc-800 bg-[#080a0f] text-[10px] font-medium text-zinc-300">
+                            <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-tr from-cyan-500 to-blue-300 shrink-0"></span>
+                            <span class="truncate">Neon Turkuaz</span>
+                        </button>
+                        <button type="button" data-pal="fire" class="pal-btn flex items-center gap-1.5 px-2 py-2 rounded-xl border border-zinc-800 bg-[#080a0f] text-[10px] font-medium text-zinc-300">
+                            <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-tr from-red-600 to-amber-400 shrink-0"></span>
+                            <span class="truncate">Ateş Kızılı</span>
+                        </button>
+                        <button type="button" data-pal="emerald" class="pal-btn flex items-center gap-1.5 px-2 py-2 rounded-xl border border-zinc-800 bg-[#080a0f] text-[10px] font-medium text-zinc-300">
+                            <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-tr from-emerald-500 to-lime-300 shrink-0"></span>
+                            <span class="truncate">Zümrüt</span>
+                        </button>
+                        <button type="button" data-pal="purple" class="pal-btn flex items-center gap-1.5 px-2 py-2 rounded-xl border border-zinc-800 bg-[#080a0f] text-[10px] font-medium text-zinc-300">
+                            <span class="w-2.5 h-2.5 rounded-full bg-gradient-to-tr from-purple-600 to-pink-400 shrink-0"></span>
+                            <span class="truncate">Mor & Pembe</span>
+                        </button>
+                        <button type="button" data-pal="white" class="pal-btn flex items-center gap-1.5 px-2 py-2 rounded-xl border border-zinc-800 bg-[#080a0f] text-[10px] font-medium text-zinc-300">
+                            <span class="w-2.5 h-2.5 rounded-full bg-white shrink-0"></span>
+                            <span class="truncate">Saf Beyaz</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Ritim Hassasiyeti & Parçacıklar -->
+                <div class="space-y-2">
+                    <div>
+                        <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
+                            <span data-i18n="lblSensitivity">Ritim Tepkisi / Hassasiyet</span>
+                            <span id="gainDisplay" class="text-amber-400 font-bold">150%</span>
+                        </div>
+                        <input type="range" id="gainSlider" min="50" max="250" step="5" value="150" class="w-full">
+                    </div>
+                    <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                        <input type="checkbox" id="particlesCheck" checked class="rounded bg-zinc-800 border-zinc-700 text-amber-500 focus:ring-0">
+                        <span data-i18n="chkSparks">Ortam Işık Parçacıkları</span>
+                    </label>
+                </div>
+            </section>
+
+            <!-- 3. YAZI & BAŞLIK KONTROLLERİ (ŞARKI ADI & ALT BAŞLIK — DOĞRUDAN CANLI GÖRÜNÜR) -->
+            <section class="bg-[#121722] border border-zinc-800/90 rounded-2xl p-3.5 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 data-i18n="secText" class="text-xs font-extrabold uppercase tracking-wider text-amber-400">3. Yazı & Şarkı Başlığı</h2>
+                    <div class="flex items-center gap-3">
+                        <button type="button" id="centerTextBtn" class="text-[11px] text-amber-400 hover:underline font-bold">Hizala</button>
+                        <label class="flex items-center gap-1.5 text-xs text-zinc-200 cursor-pointer font-semibold">
+                            <input type="checkbox" id="showTextCheck" checked class="rounded bg-zinc-800 border-zinc-700 text-amber-500 focus:ring-0">
+                            <span data-i18n="lblShow">Görünür</span>
+                        </label>
+                    </div>
+                </div>
+
+                <div class="space-y-2.5">
+                    <div>
+                        <label data-i18n="lblMainTitle" class="block text-[10px] text-zinc-400 mb-1">Şarkı Adı / Ana Başlık</label>
+                        <input type="text" id="mainTitleInput" value="BEATWAVE STUDIO" placeholder="Şarkı adını buraya yazın..." class="w-full bg-[#080a0f] border border-zinc-700/90 rounded-xl px-3 py-2 text-xs font-bold text-white focus:outline-none focus:border-amber-500">
+                    </div>
+                    <div>
+                        <label data-i18n="lblSubTitle" class="block text-[10px] text-zinc-400 mb-1">Sanatçı / Alt Başlık</label>
+                        <input type="text" id="subTitleInput" value="Official Audio Visualizer" placeholder="Sanatçı veya açıklama..." class="w-full bg-[#080a0f] border border-zinc-700/90 rounded-xl px-3 py-2 text-xs text-zinc-200 focus:outline-none focus:border-amber-500">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-2">
+                        <select id="fontSelect" class="bg-[#080a0f] border border-zinc-800 text-zinc-200 text-xs rounded-xl px-2.5 py-2 focus:outline-none focus:border-amber-500">
+                            <option value="Inter">Modern Sans (Inter)</option>
+                            <option value="Montserrat">Kalın Başlık (Montserrat)</option>
+                            <option value="Playfair Display">Klasik Serif (Playfair)</option>
+                            <option value="Cinzel">Sinematik (Cinzel)</option>
+                            <option value="Orbitron">Fütüristik (Orbitron)</option>
+                        </select>
+                        <div class="flex items-center justify-between bg-[#080a0f] border border-zinc-800 rounded-xl px-2.5 py-1.5">
+                            <span data-i18n="lblTextColor" class="text-[11px] text-zinc-400">Yazı Rengi</span>
+                            <input type="color" id="textColorInput" value="#ffffff" class="w-6 h-6 rounded bg-transparent border-0 cursor-pointer">
+                        </div>
+                    </div>
+
+                    <div class="flex items-center justify-between gap-2 pt-0.5">
+                        <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                            <input type="checkbox" id="textGlowCheck" checked class="rounded bg-zinc-800 border-zinc-700 text-amber-500 focus:ring-0">
+                            <span data-i18n="chkTextGlow">Neon Gölge</span>
+                        </label>
+                        <label class="flex items-center gap-2 text-xs text-zinc-300 cursor-pointer">
+                            <input type="checkbox" id="textBassPulseCheck" checked class="rounded bg-zinc-800 border-zinc-700 text-amber-500 focus:ring-0">
+                            <span data-i18n="chkTextPulse">Ritme Duyarlı Nabız</span>
+                        </label>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. ÖZEL KANAL LOGOSU & OTOMATİK ZEMİN SİLİCİ (PRO) -->
+            <section class="bg-[#121722] border border-zinc-800/90 rounded-2xl p-3.5 space-y-3">
+                <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-1.5">
+                        <h2 data-i18n="secLogo" class="text-xs font-extrabold uppercase tracking-wider text-amber-400">4. Özel Logo & Zemin Silici</h2>
+                        <span class="pro-badge text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/40">♛ PRO</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                        <button type="button" id="centerLogoBtn" class="text-[11px] text-amber-400 hover:underline font-bold">Merkezle</button>
+                        <button type="button" id="removeLogoBtn" class="hidden text-[11px] text-red-400 hover:underline font-bold">Kaldır</button>
+                    </div>
+                </div>
+
+                <button id="uploadLogoTriggerBtn" type="button" class="w-full flex items-center justify-center gap-2 bg-[#182030] hover:bg-[#222d42] text-zinc-100 text-xs font-bold py-2.5 px-3 rounded-xl border border-dashed border-amber-500/60 transition">
+                    <span>🖼️</span>
+                    <span id="logoFileLabel" data-i18n="btnUploadLogo">Kanal Logosu Yükle (PNG / JPG)</span>
+                </button>
+                <input type="file" id="logoFileInput" accept="image/*" class="hidden">
+
+                <div id="logoToolsBox" class="opacity-50 space-y-2.5 transition-opacity">
+                    <div class="bg-[#080a0f] border border-zinc-800 rounded-xl p-2.5 space-y-2">
+                        <label class="flex items-center justify-between text-xs font-semibold text-white cursor-pointer">
+                            <span data-i18n="chkAutoRemoveBg">Arka Planı Otomatik Sil (Şeffaf)</span>
+                            <input type="checkbox" id="autoChromaCheck" checked class="w-4 h-4 rounded bg-zinc-800 border-zinc-600 text-amber-500 focus:ring-0">
+                        </label>
+                        <div class="flex items-center gap-3">
+                            <div class="w-14 h-10 rounded-lg checkerboard-bg border border-zinc-700 flex items-center justify-center overflow-hidden shrink-0">
+                                <canvas id="logoPreviewMini" width="112" height="80" class="max-w-full max-h-full object-contain"></canvas>
+                            </div>
+                            <div class="flex-1 grid grid-cols-2 gap-2">
+                                <div>
+                                    <div class="flex justify-between text-[10px] text-zinc-400">
+                                        <span>Tolerans</span>
+                                        <span id="chromaTolVal" class="text-amber-400 font-bold">38</span>
+                                    </div>
+                                    <input type="range" id="chromaTolSlider" min="5" max="120" value="38" class="w-full">
+                                </div>
+                                <div>
+                                    <div class="flex justify-between text-[10px] text-zinc-400">
+                                        <span>Yumuşatma</span>
+                                        <span id="chromaFeatherVal" class="text-amber-400 font-bold">14</span>
+                                    </div>
+                                    <input type="range" id="chromaFeatherSlider" min="0" max="40" value="14" class="w-full">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-3 gap-1.5">
+                        <button type="button" data-motion="fixed" class="logo-motion-btn py-1.5 px-2 rounded-lg border border-zinc-800 bg-[#080a0f] text-[10px] text-zinc-400">Sabit</button>
+                        <button type="button" data-motion="float" class="logo-motion-btn py-1.5 px-2 rounded-lg border border-amber-500 bg-amber-500/15 text-[10px] font-bold text-white">Yüzer</button>
+                        <button type="button" data-motion="pulse" class="logo-motion-btn py-1.5 px-2 rounded-lg border border-zinc-800 bg-[#080a0f] text-[10px] text-zinc-400">Ritme Duyarlı</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 5. ARKA PLAN MEDYASI & RİTMİK KESİT GEÇİŞİ -->
+            <section class="bg-[#121722] border border-zinc-800/90 rounded-2xl p-3.5 space-y-3">
+                <div class="flex items-center justify-between">
+                    <h2 data-i18n="secBg" class="text-xs font-extrabold uppercase tracking-wider text-amber-400">5. Arka Plan & Ritmik Kesitler</h2>
+                    <span id="bgStatusBadge" class="text-[10px] text-zinc-400">Saf Siyah</span>
+                </div>
+
+                <select id="bgModeSelect" class="w-full bg-[#080a0f] border border-zinc-800 text-zinc-100 text-xs font-semibold rounded-xl px-3 py-2.5 focus:outline-none focus:border-amber-500">
+                    <option value="black" data-i18n="optBlack">Saf Siyah (#000000 - Video Düzenleyici Ekran Modu)</option>
+                    <option value="gradient" data-i18n="optGrad">Koyu Stüdyo Gradyanı</option>
+                    <option value="media" data-i18n="optMedia">Özel Video Klipleri / Görseller Yükle</option>
+                </select>
+
+                <div id="mediaBgPanel" class="hidden space-y-3 p-3 bg-[#080a0f] rounded-xl border border-zinc-800">
+                    <label class="cursor-pointer flex items-center justify-center gap-2 bg-[#182030] hover:bg-[#222d42] text-zinc-100 text-xs font-bold py-2.5 px-3 rounded-xl border border-dashed border-amber-500/60 transition">
+                        <span data-i18n="btnUploadBgMedia">🎬 Video Klipleri veya Görseller Seç (Çoklu)</span>
+                        <input type="file" id="bgFilesInput" accept="image/*,video/*" multiple class="hidden">
+                    </label>
+
+                    <div id="bgClipsBar" class="hidden flex items-center justify-between text-[11px] bg-[#121722] px-2.5 py-1.5 rounded-lg border border-zinc-800">
+                        <span id="bgClipsCountText" class="text-zinc-300 truncate">1 klip yüklendi</span>
+                        <button type="button" id="nextClipManualBtn" class="text-amber-400 hover:underline font-bold shrink-0 ml-2">Sonraki ⏭</button>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
+                                <span data-i18n="lblBlur">Bulanıklık</span>
+                                <span id="blurDisplay" class="text-amber-400 font-bold">5px</span>
+                            </div>
+                            <input type="range" id="blurSlider" min="0" max="24" value="5" class="w-full">
+                        </div>
+                        <div>
+                            <div class="flex justify-between text-[11px] text-zinc-400 mb-1">
+                                <span data-i18n="lblDim">Karartma</span>
+                                <span id="dimDisplay" class="text-amber-400 font-bold">%35</span>
+                            </div>
+                            <input type="range" id="dimSlider" min="0" max="85" value="35" class="w-full">
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-1.5">
+                        <button type="button" data-loop="normal" class="loop-btn py-1.5 px-2 rounded-lg border border-amber-500 bg-amber-500/15 text-[11px] font-bold text-white">↻ Düz Döngü</button>
+                        <button type="button" data-loop="pingpong" data-pro="true" class="loop-btn py-1.5 px-2 rounded-lg border border-zinc-800 bg-[#121722] text-[11px] font-medium text-zinc-400 flex items-center justify-center gap-1">
+                            <span>⇄ Düz-Ters</span>
+                            <span class="pro-badge text-[9px] font-black text-amber-400">♛ PRO</span>
+                        </button>
+                    </div>
+
+                    <div class="pt-2 border-t border-zinc-800/80 flex items-center justify-between">
+                        <label class="flex items-center gap-2 text-xs font-semibold text-white cursor-pointer">
+                            <input type="checkbox" id="beatCutCheck" class="w-4 h-4 rounded bg-zinc-800 border-zinc-600 text-amber-500 focus:ring-0">
+                            <span data-i18n="chkBeatJump">⚡ Bas Vuruşlu Kesit Atlama</span>
+                        </label>
+                        <span class="pro-badge text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/40">♛ PRO</span>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 6. MP4 VİDEO DIŞA AKTARMA -->
+            <section class="bg-gradient-to-b from-[#161c2b] to-[#10141f] border border-amber-500/45 rounded-2xl p-4 space-y-3 shadow-xl">
+                <div class="flex items-center justify-between">
+                    <h2 data-i18n="secExport" class="text-xs font-extrabold uppercase tracking-wider text-white">6. Video Çıktısı Al (.MP4)</h2>
+                    <span id="wmStatusBadge" class="text-[10px] font-bold px-2 py-0.5 rounded bg-zinc-800 text-zinc-300">Filigranlı (FREE)</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" data-q="720p30" class="quality-btn p-2.5 rounded-xl border border-amber-500 bg-amber-500/15 text-left transition">
+                        <div class="text-xs font-extrabold text-white">720p HD • 30 FPS</div>
+                        <div class="text-[10px] text-zinc-400">Standart (FREE)</div>
+                    </button>
+                    <button type="button" data-q="1080p60" data-pro="true" class="quality-btn p-2.5 rounded-xl border border-zinc-800 bg-[#080a0f] text-left transition flex items-center justify-between">
+                        <div>
+                            <div class="text-xs font-extrabold text-zinc-200">1080p • 60 FPS</div>
+                            <div class="text-[10px] text-zinc-400">Full HD Akıcı</div>
+                        </div>
+                        <span class="pro-badge text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/40">♛ PRO</span>
+                    </button>
+                </div>
+
+                <button id="exportMp4Btn" type="button" class="w-full py-3.5 px-4 rounded-xl font-black text-xs sm:text-sm text-zinc-950 bg-gradient-to-r from-amber-300 via-amber-400 to-orange-500 hover:brightness-110 shadow-lg shadow-amber-500/25 transition flex items-center justify-center gap-2">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                    <span data-i18n="btnRender">Hızlı Render & MP4 İndir</span>
+                </button>
+
+                <!-- Render İlerleme Çubuğu -->
+                <div id="renderProgressPanel" class="hidden space-y-2 bg-[#080a0f] p-3 rounded-xl border border-amber-500/40">
+                    <div class="flex justify-between items-center text-xs gap-2">
+                        <span id="renderStageText" class="font-bold text-amber-300 truncate">Hazırlanıyor...</span>
+                        <span id="renderPctText" class="font-mono font-bold text-white shrink-0">0%</span>
+                    </div>
+                    <div class="w-full h-2.5 bg-zinc-800 rounded-full overflow-hidden">
+                        <div id="renderBarFill" class="h-full bg-gradient-to-r from-amber-500 to-white w-0 transition-all duration-150"></div>
+                    </div>
+                    <div class="flex justify-between items-center text-[11px] text-zinc-400">
+                        <span id="renderSpeedText" class="font-mono text-emerald-400">Hız: -- FPS</span>
+                        <button id="abortRenderBtn" type="button" class="text-red-400 hover:underline font-bold">İptal Et</button>
+                    </div>
+                </div>
+
+                <!-- Mobil Kaydet & Paylaş Kutusu -->
+<div id="downloadReadyPanel" class="hidden space-y-2 bg-emerald-950/40 border border-emerald-500/50 p-3 rounded-xl">
+    <div class="flex items-center justify-between text-xs">
+        <span class="font-bold text-emerald-300">✅ MP4 Hazır!</span>
+        <span id="exportedSizeText" class="text-[11px] font-mono text-emerald-200/80"></span>
+    </div>
+    <button id="downloadAgainBtn" type="button" class="w-full py-2.5 px-3 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-zinc-950 font-extrabold text-xs transition">
+        📲 Cihaza Kaydet
+    </button>
+</div>
+            </section>
+        </div>
+
+        <!-- ALT SABİT ADMOB BANNER ALANI (50px — ÖMÜR BOYU PRO'DA GİZLENİR) -->
+        <div id="admobBannerBar" class="fixed bottom-0 left-0 right-0 lg:right-auto lg:w-[445px] xl:w-[475px] z-30 h-[50px] bg-[#07090e] border-t border-zinc-800 px-3 flex items-center justify-between shadow-2xl">
+            <div class="flex items-center gap-2 overflow-hidden">
+                <span class="text-[9px] font-mono uppercase px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 border border-zinc-700 shrink-0">Ad</span>
+                <div class="truncate">
+                    <div class="text-[11px] font-bold text-zinc-200 truncate">AdMob Banner (320×50)</div>
+                    <div class="text-[9px] text-zinc-400 truncate">FREE & Deneme modunda görünür • PRO ile kalkar</div>
+                </div>
+            </div>
+            <button id="bannerUpgradeBtn" type="button" class="shrink-0 ml-2 px-2.5 py-1 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 text-amber-300 text-[10px] font-extrabold transition">
+                Reklamı Kaldır
+            </button>
+        </div>
+    </aside>
+
+    <!-- ===================================================================== -->
+    <!-- PAYWALL MODAL (ÖMÜR BOYU PRO + 15 GÜNLÜK DENEME + GERİ YÜKLEME)       -->
+    <!-- ===================================================================== -->
+    <div id="paywallModal" class="fixed inset-0 z-50 hidden bg-black/85 backdrop-blur-md flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-[#111520] border border-amber-500/45 rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-2xl space-y-4 relative my-auto">
+            <button id="closePaywallBtn" type="button" class="absolute top-4 right-4 w-8 h-8 rounded-full bg-zinc-800 hover:bg-zinc-700 text-zinc-300 flex items-center justify-center text-sm font-bold">✕</button>
+
+            <div class="flex items-center gap-3">
+                <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-amber-400 via-orange-500 to-amber-600 flex items-center justify-center shadow-lg shrink-0">
+                    <span class="text-zinc-950 font-black text-xl">♛</span>
+                </div>
+                <div>
+                    <span class="inline-block text-[10px] font-extrabold uppercase tracking-widest px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30">BeatWave Studio PRO</span>
+                    <h3 data-i18n="pwTitle" class="text-base sm:text-lg font-extrabold text-white mt-0.5">50 Visualizer ve Pro Gücünü Aç</h3>
+                </div>
+            </div>
+
+            <div class="bg-[#080b11] border border-zinc-800 rounded-2xl p-3.5 space-y-2 text-xs">
+                <div class="flex items-center gap-2 text-zinc-200"><span class="text-emerald-400 font-bold">✓</span><span data-i18n="pwF1">50 Sese Duyarlı Visualizer (40 PRO Efekti Dahil)</span></div>
+                <div class="flex items-center gap-2 text-zinc-200"><span class="text-emerald-400 font-bold">✓</span><span data-i18n="pwF2">Tamamen Filigransız Video Çıktısı (Watermark Yok)</span></div>
+                <div class="flex items-center gap-2 text-zinc-200"><span class="text-emerald-400 font-bold">✓</span><span data-i18n="pwF3">Full HD 1080p • 60 FPS Ultra Akıcı Render</span></div>
+                <div class="flex items-center gap-2 text-zinc-200"><span class="text-emerald-400 font-bold">✓</span><span data-i18n="pwF4">Özel Logo Yükleme & Otomatik Zemin Silici</span></div>
+                <div class="flex items-center gap-2 text-zinc-200"><span class="text-emerald-400 font-bold">✓</span><span data-i18n="pwF5">Düz-Ters Döngü & Bas Vuruşlu Kesit Geçişi</span></div>
+                <div class="flex items-center gap-2 text-zinc-200"><span class="text-emerald-400 font-bold">✓</span><span data-i18n="pwF6">Tüm Banner ve Tam Ekran Reklamlar Kaldırılır</span></div>
+            </div>
+
+            <button id="buyProBtn" type="button" class="w-full py-3.5 px-4 rounded-2xl bg-gradient-to-r from-amber-400 via-amber-500 to-orange-500 hover:brightness-110 text-zinc-950 font-black text-sm shadow-lg shadow-amber-500/25 transition flex items-center justify-between">
+                <span data-i18n="pwBuyBtn">Ömür Boyu PRO Aç — ₺79,99</span>
+                <span class="bg-zinc-950/20 px-2.5 py-0.5 rounded-lg font-extrabold text-xs">PRO ∞</span>
+            </button>
+
+            <!-- 15 Günde 1 Ücretsiz Pro Deneme -->
+            <div class="bg-zinc-900/90 border border-zinc-800 rounded-2xl p-3 space-y-2">
+                <div class="flex items-center justify-between">
+                    <span data-i18n="pwTrialTitle" class="text-[11px] font-bold text-amber-300">🎁 15 Günde 1 Ücretsiz Pro Deneme</span>
+                    <span id="trialBadgeStatus" class="text-[10px] font-mono px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300">Hazır</span>
+                </div>
+                <p data-i18n="pwTrialInfo" class="text-[10px] text-zinc-400 leading-snug">
+                    15 günde bir kez tüm 50 efekti, 1080p kaliteyi ve logo araçlarını ücretsiz test edebilirsiniz. (Deneme çıktısında uygulama filigranı yer alır.)
+                </p>
+                <button id="claimTrialBtn" data-i18n="btnClaimTrial" type="button" class="w-full py-2.5 px-3 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-white text-xs font-bold border border-zinc-700 transition">
+                    15 Günlük Ücretsiz Pro Denemeyi Başlat (Filigranlı)
+                </button>
+            </div>
+
+            <div class="flex items-center justify-between pt-1 text-[11px] text-zinc-400">
+                <button id="restorePurchasesBtn" data-i18n="btnRestore" type="button" class="hover:text-white underline font-semibold">Satın Alımları Geri Yükle</button>
+                <button id="resetTestStateBtn" data-i18n="btnResetDemo" type="button" class="text-zinc-500 hover:text-amber-400 font-mono text-[10px]">[Test Durumunu Sıfırla]</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================================================== -->
+    <!-- ÇIKTI SONRASI TAM EKRAN REKLAM (INTERSTITIAL AD — HER 2 ÇIKTIDA BİR)   -->
+    <!-- ===================================================================== -->
+    <div id="interstitialModal" class="fixed inset-0 z-50 hidden bg-black/95 backdrop-blur-lg flex items-center justify-center p-4">
+        <div class="bg-[#121722] border border-zinc-700 rounded-3xl max-w-sm w-full p-5 text-center space-y-4 shadow-2xl">
+            <div class="flex items-center justify-between text-[10px] text-zinc-400">
+                <span class="px-2 py-0.5 rounded bg-zinc-800 font-mono uppercase">AdMob Interstitial</span>
+                <button id="closeInterstitialBtn" type="button" disabled class="px-3 py-1 rounded-full bg-zinc-800 text-zinc-400 font-bold text-xs cursor-not-allowed">Kapat (5s)</button>
+            </div>
+            <div class="py-7 px-4 rounded-2xl bg-gradient-to-br from-indigo-950 via-slate-900 to-zinc-900 border border-indigo-500/30 space-y-2">
+                <div class="text-3xl">🎧</div>
+                <h4 class="text-sm font-extrabold text-white">Sponsor Reklam Alanı</h4>
+                <p class="text-xs text-zinc-300">Videonuz oluşturuldu! Bu reklam ücretsiz sürümde her 2 çıktıda bir gösterilir.</p>
+            </div>
+            <button id="interstitialGoProBtn" type="button" class="w-full py-3 px-4 rounded-xl bg-amber-500 hover:bg-amber-400 text-zinc-950 font-extrabold text-xs transition">
+                👑 Reklamları Kaldırmak İçin PRO'ya Geç
+            </button>
+        </div>
+    </div>
+
+    <audio id="audioPlayer" crossorigin="anonymous"></audio>
+
+    <script type="module">
+        let Mp4MuxerLib = null;
+        try {
+            Mp4MuxerLib = await import('https://cdn.jsdelivr.net/npm/mp4-muxer@5.1.3/build/mp4-muxer.mjs');
+        } catch (e) {
+            console.warn('mp4-muxer CDN fallback aktif:', e);
+        }
+
+        // =========================================================================
+        // 1. 50 FARKLI SESE DUYARLI VISUALIZER KATALOĞU (#01-#10 FREE, #11-#50 PRO)
+        // =========================================================================
+        const VISUALIZER_STYLES = [
+            // 10 ÜCRETSİZ (FREE)
+            { id: 'circularHalo', pro: false, catTr: 'Temel & Spektrum', catEn: 'Core & Spectrum', tr: 'Dairesel Hale', en: 'Circular Halo' },
+            { id: 'horizontalWave', pro: false, catTr: 'Temel & Spektrum', catEn: 'Core & Spectrum', tr: 'Yatay Dalga', en: 'Horizontal Wave' },
+            { id: 'mirrorSpectrum', pro: false, catTr: 'Temel & Spektrum', catEn: 'Core & Spectrum', tr: 'Çift Yönlü Spektrum', en: 'Mirror Spectrum' },
+            { id: 'pulseRings', pro: false, catTr: 'Temel & Spektrum', catEn: 'Core & Spectrum', tr: 'Nabız Halkaları', en: 'Pulse Rings' },
+            { id: 'classicBars', pro: false, catTr: 'Temel & Spektrum', catEn: 'Core & Spectrum', tr: 'Klasik Ekolayzer Barları', en: 'Classic Bars' },
+            { id: 'dualHorizon', pro: false, catTr: 'Temel & Spektrum', catEn: 'Core & Spectrum', tr: 'Çift Ufuk Dalgası', en: 'Dual Horizon' },
+            { id: 'dotMatrix', pro: false, catTr: 'Temel & Spektrum', catEn: 'Core & Spectrum', tr: 'LED Nokta Matrisi', en: 'LED Dot Matrix' },
+            { id: 'neonRibbon', pro: false, catTr: 'Organik & Dalga', catEn: 'Organic & Wave', tr: 'Neon Işık Şeridi', en: 'Neon Ribbon' },
+            { id: 'radialDots', pro: false, catTr: 'Temel & Spektrum', catEn: 'Core & Spectrum', tr: 'Dairesel Yıldız Tozu', en: 'Radial Stardust' },
+            { id: 'bassOrb', pro: false, catTr: 'Temel & Spektrum', catEn: 'Core & Spectrum', tr: 'Bas Enerji Küresi', en: 'Bass Energy Orb' },
+
+            // 40 PRO EFEKTİ
+            { id: 'retroVinyl', pro: true, catTr: 'Retro & Müzik', catEn: 'Retro & Music', tr: 'Dönen Plak', en: 'Spinning Vinyl' },
+            { id: 'liquidBlob', pro: true, catTr: 'Organik & Dalga', catEn: 'Organic & Wave', tr: 'Sıvı Enerji Damlası', en: 'Liquid Energy Blob' },
+            { id: 'cosmicTunnel', pro: true, catTr: 'Kozmik & Uzay', catEn: 'Cosmic & Space', tr: 'Kozmik Bas Tüneli', en: 'Cosmic Bass Tunnel' },
+            { id: 'emberWaves', pro: true, catTr: 'Doğa & Element', catEn: 'Nature & Element', tr: 'Ateş ve Kıvılcım Dalgaları', en: 'Ember Fire Waves' },
+            { id: 'neonFrame', pro: true, catTr: 'Geometri & 3D', catEn: 'Geometry & 3D', tr: 'Ritme Duyarlı Neon Çerçeve', en: 'Reactive Neon Frame' },
+            { id: 'ekgLaser', pro: true, catTr: 'Temel & Spektrum', catEn: 'Core & Spectrum', tr: 'EKG Kalp Atışı Lazeri', en: 'ECG Heartbeat Laser' },
+            { id: 'geoStar', pro: true, catTr: 'Geometri & 3D', catEn: 'Geometry & 3D', tr: 'Geometrik Yıldız', en: 'Geometric Star' },
+            { id: 'cassetteDeck', pro: true, catTr: 'Retro & Müzik', catEn: 'Retro & Music', tr: 'Makaralı Kaset Çalar', en: 'Reel Cassette Deck' },
+            { id: 'soundVortex', pro: true, catTr: 'Kozmik & Uzay', catEn: 'Cosmic & Space', tr: 'Ses Girdabı', en: 'Sound Vortex' },
+            { id: 'solarFlare', pro: true, catTr: 'Kozmik & Uzay', catEn: 'Cosmic & Space', tr: 'Güneş Patlaması', en: 'Solar Flare' },
+            { id: 'crystalPrism', pro: true, catTr: 'Geometri & 3D', catEn: 'Geometry & 3D', tr: 'Kristal Prizma', en: 'Crystal Prism' },
+            { id: 'cyberGrid', pro: true, catTr: 'Geometri & 3D', catEn: 'Geometry & 3D', tr: 'Siber Ufuk Izgarası', en: 'Cyber Horizon Grid' },
+            { id: 'dnaHelix', pro: true, catTr: 'Organik & Dalga', catEn: 'Organic & Wave', tr: 'DNA Frekans Sarmalı', en: 'DNA Frequency Helix' },
+            { id: 'ripplePond', pro: true, catTr: 'Doğa & Element', catEn: 'Nature & Element', tr: 'Su Damlası Halkaları', en: 'Water Ripple Rings' },
+            { id: 'auroraCurtain', pro: true, catTr: 'Doğa & Element', catEn: 'Nature & Element', tr: 'Kuzey Işıkları', en: 'Aurora Borealis' },
+            { id: 'pianoSpectrum', pro: true, catTr: 'Retro & Müzik', catEn: 'Retro & Music', tr: 'Piyano Tuş Spektrumu', en: 'Piano Key Spectrum' },
+            { id: 'soundRadar', pro: true, catTr: 'Kozmik & Uzay', catEn: 'Cosmic & Space', tr: 'Sonik Radar Taraması', en: 'Sonic Radar Sweep' },
+            { id: 'plasmaRing', pro: true, catTr: 'Doğa & Element', catEn: 'Nature & Element', tr: 'Plazma Halkası', en: 'Plasma Ring' },
+            { id: 'digitalRain', pro: true, catTr: 'Geometri & 3D', catEn: 'Geometry & 3D', tr: 'Dijital Matris Yağmuru', en: 'Digital Matrix Rain' },
+            { id: 'sacredMandala', pro: true, catTr: 'Geometri & 3D', catEn: 'Geometry & 3D', tr: 'Kutsal Mandala', en: 'Sacred Mandala' },
+            { id: 'neonButterfly', pro: true, catTr: 'Organik & Dalga', catEn: 'Organic & Wave', tr: 'Neon Kelebek Kanadı', en: 'Neon Butterfly' },
+            { id: 'electricArc', pro: true, catTr: 'Doğa & Element', catEn: 'Nature & Element', tr: 'Yüksek Voltaj Arkı', en: 'High Voltage Arc' },
+            { id: 'orbitMoons', pro: true, catTr: 'Kozmik & Uzay', catEn: 'Cosmic & Space', tr: 'Yörünge Uyduları', en: 'Orbiting Freq Moons' },
+            { id: 'audioTornado', pro: true, catTr: 'Doğa & Element', catEn: 'Nature & Element', tr: 'Ses Hortumu', en: 'Audio Tornado' },
+            { id: 'starfieldWarp', pro: true, catTr: 'Kozmik & Uzay', catEn: 'Cosmic & Space', tr: 'Yıldız Hızı Warp', en: 'Starfield Warp' },
+            { id: 'soundMountains', pro: true, catTr: 'Doğa & Element', catEn: 'Nature & Element', tr: 'Frekans Dağları', en: 'Frequency Mountains' },
+            { id: 'quantumWeb', pro: true, catTr: 'Kozmik & Uzay', catEn: 'Cosmic & Space', tr: 'Kuantum Ağı', en: 'Quantum Neural Web' },
+            { id: 'vinylScratch', pro: true, catTr: 'Retro & Müzik', catEn: 'Retro & Music', tr: 'DJ Scratch Plağı', en: 'DJ Scratch Turntable' },
+            { id: 'synthSun', pro: true, catTr: 'Retro & Müzik', catEn: 'Retro & Music', tr: '80s Synthwave Güneşi', en: '80s Synthwave Sun' },
+            { id: 'honeycombGrid', pro: true, catTr: 'Geometri & 3D', catEn: 'Geometry & 3D', tr: 'Bal Peteği Spektrumu', en: 'Honeycomb Spectrum' },
+            { id: 'lotusBloom', pro: true, catTr: 'Organik & Dalga', catEn: 'Organic & Wave', tr: 'Açan Nilüfer Çiçeği', en: 'Blooming Lotus' },
+            { id: 'pulseHeart', pro: true, catTr: 'Organik & Dalga', catEn: 'Organic & Wave', tr: 'Kalp Ritmi', en: 'Heartbeat Pulse' },
+            { id: 'harmonicWaves', pro: true, catTr: 'Organik & Dalga', catEn: 'Organic & Wave', tr: 'Harmonik Dalga Katmanları', en: 'Harmonic Wave Layers' },
+            { id: 'cube3D', pro: true, catTr: 'Geometri & 3D', catEn: 'Geometry & 3D', tr: '3D Dönen Frekans Küpü', en: '3D Rotating Cube' },
+            { id: 'meteorShower', pro: true, catTr: 'Kozmik & Uzay', catEn: 'Cosmic & Space', tr: 'Meteor Yağmuru', en: 'Meteor Shower' },
+            { id: 'neonTriangles', pro: true, catTr: 'Geometri & 3D', catEn: 'Geometry & 3D', tr: 'İç İçe Neon Üçgenler', en: 'Nested Neon Triangles' },
+            { id: 'sonicEye', pro: true, catTr: 'Geometri & 3D', catEn: 'Geometry & 3D', tr: 'Sonik İris Gözü', en: 'Sonic Iris Eye' },
+            { id: 'cyberTunnel', pro: true, catTr: 'Geometri & 3D', catEn: 'Geometry & 3D', tr: 'Siber Kare Tünel', en: 'Cyber Square Tunnel' },
+            { id: 'bassPendulum', pro: true, catTr: 'Organik & Dalga', catEn: 'Organic & Wave', tr: 'Newton Bas Sarkacı', en: 'Newton Bass Pendulum' },
+            { id: 'kaleidoscope', pro: true, catTr: 'Organik & Dalga', catEn: 'Organic & Wave', tr: 'Kaleydoskop Çiçek', en: 'Kaleidoscope Flower' },
+            { id: 'prismBeams', pro: true, catTr: 'Geometri & 3D', catEn: 'Geometry & 3D', tr: 'Lazer Işın Demeti', en: 'Laser Prism Beams' },
+            { id: 'galaxySpiral', pro: true, catTr: 'Kozmik & Uzay', catEn: 'Cosmic & Space', tr: 'Samanyolu Sarmalı', en: 'Galaxy Spiral' },
+            { id: 'diamondPulse', pro: true, catTr: 'Geometri & 3D', catEn: 'Geometry & 3D', tr: 'Elmas Kristal Nabzı', en: 'Diamond Crystal Pulse' },
+            { id: 'speakerWoofer', pro: true, catTr: 'Retro & Müzik', catEn: 'Retro & Music', tr: 'Subwoofer Hoparlör', en: 'Subwoofer Cone' },
+            { id: 'radialSawtooth', pro: true, catTr: 'Temel & Spektrum', catEn: 'Core & Spectrum', tr: 'Testere Dişi Çark', en: 'Sawtooth Gear' },
+            { id: 'infinityWave', pro: true, catTr: 'Organik & Dalga', catEn: 'Organic & Wave', tr: 'Sonsuzluk Dalgası', en: 'Infinity Loop Wave' },
+            { id: 'equalizerArc', pro: true, catTr: 'Temel & Spektrum', catEn: 'Core & Spectrum', tr: 'Yarım Ay Ekolayzer', en: 'Half-Moon Equalizer' },
+            { id: 'gyroscopeRings', pro: true, catTr: 'Geometri & 3D', catEn: 'Geometry & 3D', tr: '3D Jiroskop Halkaları', en: '3D Gyroscope Rings' },
+            { id: 'supernovaBurst', pro: true, catTr: 'Kozmik & Uzay', catEn: 'Cosmic & Space', tr: 'Süpernova Patlaması', en: 'Supernova Burst' },
+            { id: 'grandCrown', pro: true, catTr: 'Geometri & 3D', catEn: 'Geometry & 3D', tr: 'Kraliyet Frekans Tacı', en: 'Royal Frequency Crown' }
+        ];
+
+        // =========================================================================
+        // 2. ÇOKLU DİL SÖZLÜĞÜ (TR / EN)
+        // =========================================================================
+        const LANG_DICT = {
+            tr: {
+                magnetLabel: 'Mıknatıs',
+                pinchHint: '2 Parmak / Tekerlek: Boyut',
+                demoBeatPlay: 'Demo Ritmi Çal',
+                demoBeatStop: 'Durdur',
+                secAudio: '1. Müzik Kaynağı',
+                uploadSong: 'Şarkı Seç / Yükle',
+                secVis: '2. Visualizer Efekti (50 Stil)',
+                centerReset: 'Merkezle',
+                lblPalette: 'Renk Teması',
+                lblSensitivity: 'Ses Tepki Gücü',
+                chkSparks: 'Ortam Işık Parçacıkları',
+                secText: '3. Yazı & Şarkı Başlığı',
+                lblShow: 'Görünür',
+                lblMainTitle: 'Şarkı Adı / Ana Başlık',
+                lblSubTitle: 'Sanatçı / Alt Başlık',
+                lblTextColor: 'Yazı Rengi',
+                chkTextGlow: 'Neon Gölge',
+                chkTextPulse: 'Ritme Duyarlı Nabız',
+                secLogo: '4. Özel Logo & Zemin Silici',
+                btnUploadLogo: 'Kanal Logosu Yükle (PNG / JPG)',
+                chkAutoRemoveBg: 'Arka Planı Otomatik Sil (Şeffaf)',
+                secBg: '5. Arka Plan & Ritmik Kesitler',
+                optBlack: 'Saf Siyah (#000000 - Video Düzenleyici Ekran Modu)',
+                optGrad: 'Koyu Stüdyo Gradyanı',
+                optMedia: 'Özel Video Klipleri / Görseller Yükle',
+                btnUploadBgMedia: '🎬 Video Klipleri veya Görseller Seç (Çoklu)',
+                lblBlur: 'Bulanıklık',
+                lblDim: 'Karartma',
+                chkBeatJump: '⚡ Bas Vuruşlu Kesit Atlama',
+                secExport: '6. Video Çıktısı Al (.MP4)',
+                btnRender: 'Hızlı Render & MP4 İndir',
+                pwTitle: '50 Visualizer ve Pro Gücünü Aç',
+                pwF1: '50 Sese Duyarlı Visualizer (40 PRO Efekti Dahil)',
+                pwF2: 'Tamamen Filigransız Video Çıktısı (Watermark Yok)',
+                pwF3: 'Full HD 1080p • 60 FPS Ultra Akıcı Render',
+                pwF4: 'Özel Logo Yükleme & Otomatik Zemin Silici',
+                pwF5: 'Düz-Ters Döngü & Bas Vuruşlu Kesit Geçişi',
+                pwF6: 'Tüm Banner ve Tam Ekran Reklamlar Kaldırılır',
+                pwBuyBtn: 'Ömür Boyu PRO Aç — ₺79,99',
+                pwTrialTitle: '🎁 15 Günde 1 Ücretsiz Pro Deneme',
+                pwTrialInfo: '15 günde bir kez tüm 50 efekti, 1080p kaliteyi ve logo araçlarını ücretsiz test edebilirsiniz. (Deneme çıktısında uygulama filigranı yer alır.)',
+                btnClaimTrial: '15 Günlük Ücretsiz Pro Denemeyi Başlat (Filigranlı)',
+                btnRestore: 'Satın Alımları Geri Yükle',
+                btnResetDemo: '[Test Durumunu Sıfırla]'
+            },
+            en: {
+                magnetLabel: 'Snap',
+                pinchHint: '2 Fingers / Wheel: Resize',
+                demoBeatPlay: 'Play Demo Beat',
+                demoBeatStop: 'Stop Beat',
+                secAudio: '1. Audio Source',
+                uploadSong: 'Choose / Upload Audio',
+                secVis: '2. Visualizer Effect (50 Styles)',
+                centerReset: 'Center',
+                lblPalette: 'Color Theme',
+                lblSensitivity: 'Beat Reactivity',
+                chkSparks: 'Ambient Light Particles',
+                secText: '3. Text & Track Title',
+                lblShow: 'Visible',
+                lblMainTitle: 'Track Name / Main Title',
+                lblSubTitle: 'Artist / Subtitle',
+                lblTextColor: 'Text Color',
+                chkTextGlow: 'Neon Glow',
+                chkTextPulse: 'Beat Pulse',
+                secLogo: '4. Custom Logo & BG Remover',
+                btnUploadLogo: 'Upload Channel Logo (PNG / JPG)',
+                chkAutoRemoveBg: 'Auto-Remove Background (Transparent)',
+                secBg: '5. Backdrop & Beat Cuts',
+                optBlack: 'Pure Black (#000000 - Video Editor Screen Mode)',
+                optGrad: 'Dark Studio Gradient',
+                optMedia: 'Upload Custom Video Clips / Images',
+                btnUploadBgMedia: '🎬 Select Video Clips or Images (Multi)',
+                lblBlur: 'Blur',
+                lblDim: 'Darken',
+                chkBeatJump: '⚡ Bass-Triggered Clip Jump',
+                secExport: '6. Export Video (.MP4)',
+                btnRender: 'Fast Render & Download MP4',
+                pwTitle: 'Unlock All 50 Visualizers & PRO',
+                pwF1: '50 Audio-Reactive Visualizers (40 PRO FX Included)',
+                pwF2: '100% Watermark-Free Video Export',
+                pwF3: 'Full HD 1080p • 60 FPS Ultra-Smooth Render',
+                pwF4: 'Custom Logo Upload & Auto Background Remover',
+                pwF5: 'Ping-Pong Loop & Bass-Triggered Clip Cuts',
+                pwF6: 'Removes All Banner & Interstitial Ads Forever',
+                pwBuyBtn: 'Unlock Lifetime PRO — $3.99',
+                pwTrialTitle: '🎁 1 Free Pro Trial Every 15 Days',
+                pwTrialInfo: 'Test all 50 visualizers, 1080p export, and logo tools once every 15 days. (Trial exports include app watermark.)',
+                btnClaimTrial: 'Start 15-Day Free Pro Trial (Watermarked)',
+                btnRestore: 'Restore Purchases',
+                btnResetDemo: '[Reset Test State]'
+            }
+        };
+
+        // =========================================================================
+        // 3. UYGULAMA DURUMU (STATE)
+        // =========================================================================
+        const FIFTEEN_DAYS_MS = 15 * 24 * 60 * 60 * 1000;
+
+        const state = {
+            lang: 'tr',
+            aspectRatio: '16:9',
+            styleId: 'circularHalo',
+            visFilter: 'all',
+            visSearch: '',
+            paletteKey: 'gold',
+            gain: 1.5,
+            showParticles: true,
+            kickImpulse: 0,
+            bassMovingAvg: 0.22,
+
+            selectedLayer: null,
+            isDragging: false,
+            magnetEnabled: true,
+            snapX: null,
+            snapY: null,
+            lastSnapHash: '',
+
+            visX: 0.50,
+            visY: 0.45,
+            visScale: 1.0,
+
+            logoX: 0.50,
+            logoY: 0.45,
+            logoScale: 0.34,
+            logoMotion: 'float',
+            rawLogoImg: null,
+            cleanLogoCanvas: null,
+            autoChroma: true,
+            chromaTolerance: 38,
+            chromaFeather: 14,
+
+            showText: true,
+            mainTitle: 'BEATWAVE STUDIO',
+            subTitle: 'Official Audio Visualizer',
+            fontFamily: 'Inter',
+            textColor: '#ffffff',
+            textGlow: true,
+            textPulse: true,
+            textX: 0.50,
+            textY: 0.86,
+            textScale: 1.0,
+
+            bgMode: 'black',
+            bgItems: [],
+            activeBgIdx: 0,
+            bgBlur: 5,
+            bgDim: 0.35,
+            bgLoop: 'normal',
+            beatCutEnabled: false,
+            lastCutMs: 0,
+
+            isLifetimePro: localStorage.getItem('bw_pro') === 'true',
+            isTrialActive: localStorage.getItem('bw_trial') === 'true',
+            lastTrialAt: Number(localStorage.getItem('bw_trial_at') || 0),
+            freeExports: Number(localStorage.getItem('bw_exports') || 0),
+
+            exportQuality: '720p30',
+            audioFile: null,
+            audioBaseName: 'beatwave_video',
+            isDemoBeatPlaying: false,
+            isRendering: false,
+            abortRender: false,
+            exportedFile: null,
+            exportedUrl: null
+        };
+
+        const PALETTES = {
+            gold: { primary: '#f59e0b', secondary: '#fde68a', accent: '#ffffff', glow: 'rgba(245, 158, 11, 0.55)' },
+            cyan: { primary: '#06b6d4', secondary: '#67e8f9', accent: '#f8fafc', glow: 'rgba(6, 182, 212, 0.55)' },
+            fire: { primary: '#ef4444', secondary: '#f97316', accent: '#fef08a', glow: 'rgba(239, 68, 68, 0.55)' },
+            emerald: { primary: '#10b981', secondary: '#6ee7b7', accent: '#ecfdf5', glow: 'rgba(16, 185, 129, 0.55)' },
+            purple: { primary: '#a855f7', secondary: '#f472b6', accent: '#fdf4ff', glow: 'rgba(168, 85, 247, 0.55)' },
+            white: { primary: '#e4e4e7', secondary: '#ffffff', accent: '#ffffff', glow: 'rgba(255, 255, 255, 0.45)' }
+        };
+
+        const canvas = document.getElementById('studioCanvas');
+        const ctx = canvas.getContext('2d');
+
+        function hasProAccess() { return state.isLifetimePro || state.isTrialActive; }
+        function needsWatermark() { return !state.isLifetimePro; }
+        function canClaimTrial() {
+            if (state.isLifetimePro || state.isTrialActive) return false;
+            return (Date.now() - state.lastTrialAt) >= FIFTEEN_DAYS_MS;
+        }
+        function remainingTrialDays() {
+            return Math.max(1, Math.ceil((FIFTEEN_DAYS_MS - (Date.now() - state.lastTrialAt)) / 86400000));
+        }
+
+        function showToast(msg, icon = '✨') {
+            const box = document.getElementById('toastBox');
+            document.getElementById('toastText').textContent = msg;
+            document.getElementById('toastIcon').textContent = icon;
+            box.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => box.classList.add('hidden'), 3800);
+        }
+
+        function getOutputDims() {
+            const isFullHD = hasProAccess() && state.exportQuality === '1080p60';
+            if (state.aspectRatio === '9:16') {
+                return isFullHD ? { w: 1080, h: 1920, fps: 60 } : { w: 720, h: 1280, fps: 30 };
+            }
+            return isFullHD ? { w: 1920, h: 1080, fps: 60 } : { w: 1280, h: 720, fps: 30 };
+        }
+
+        function syncCanvasResolution() {
+            const d = getOutputDims();
+            canvas.width = d.w;
+            canvas.height = d.h;
+            document.getElementById('resIndicator').textContent = `${d.w}×${d.h} • ${d.fps} FPS (${state.aspectRatio})`;
+        }
+
+        // =========================================================================
+        // 4. DOKUNMATİK / FARE KATMAN SEÇİMİ, SÜRÜKLEME, PINCH & MIKNATIS
+        // =========================================================================
+        const SNAP_POINTS = [0.10, 1 / 3, 0.50, 2 / 3, 0.90];
+        const SNAP_DIST = 0.025;
+
+        function getLayerHitBox(layer) {
+            const W = canvas.width, H = canvas.height;
+            const minD = Math.min(W, H);
+
+            if (layer === 'text' && state.showText && (state.mainTitle.trim() || state.subTitle.trim())) {
+                const halfW = Math.min(0.45, Math.max(0.16, 0.25 * state.textScale));
+                const halfH = Math.min(0.22, Math.max(0.055, 0.07 * state.textScale));
+                return { cx: state.textX, cy: state.textY, halfW, halfH };
+            }
+            if (layer === 'logo' && hasProAccess() && state.cleanLogoCanvas) {
+                const drawW = minD * (state.logoScale * 1.55);
+                const aspect = state.cleanLogoCanvas.width / state.cleanLogoCanvas.height;
+                const drawH = drawW / aspect;
+                return {
+                    cx: state.logoX,
+                    cy: state.logoY,
+                    halfW: Math.max(0.06, (drawW / W) * 0.52),
+                    halfH: Math.max(0.06, (drawH / H) * 0.52)
+                };
+            }
+            if (layer === 'visualizer') {
+                const r = (minD * 0.58 * state.visScale);
+                return {
+                    cx: state.visX,
+                    cy: state.visY,
+                    halfW: Math.min(0.46, Math.max(0.11, (r / W) * 0.5)),
+                    halfH: Math.min(0.46, Math.max(0.11, (r / H) * 0.5))
+                };
+            }
+            return null;
+        }
+
+        function detectLayerAtPoint(nx, ny) {
+            const order = ['text', 'logo', 'visualizer'];
+            for (const layer of order) {
+                const box = getLayerHitBox(layer);
+                if (box && Math.abs(nx - box.cx) <= box.halfW && Math.abs(ny - box.cy) <= box.halfH) {
+                    return layer;
+                }
+            }
+            return null;
+        }
+
+        function updateSelectionHud() {
+            const tag = document.getElementById('selectedLayerTag');
+            if (!state.selectedLayer) {
+                tag.textContent = state.lang === 'tr' ? '👆 Öğeye Dokun & Sürükle' : '👆 Tap Item & Drag';
+                return;
+            }
+            const labels = {
+                tr: { visualizer: 'Visualizer', logo: 'Kanal Logosu', text: 'Şarkı Başlığı' },
+                en: { visualizer: 'Visualizer', logo: 'Channel Logo', text: 'Track Title' }
+            };
+            let pct = 100;
+            if (state.selectedLayer === 'visualizer') pct = Math.round(state.visScale * 100);
+            else if (state.selectedLayer === 'logo') pct = Math.round((state.logoScale / 0.34) * 100);
+            else if (state.selectedLayer === 'text') pct = Math.round(state.textScale * 100);
+            tag.textContent = `✓ ${labels[state.lang][state.selectedLayer]} (%${pct})`;
+        }
+
+        function applyMagnet(rawX, rawY) {
+            if (!state.magnetEnabled) {
+                state.snapX = null; state.snapY = null; state.lastSnapHash = '';
+                return { x: rawX, y: rawY };
+            }
+            let sx = rawX, sy = rawY, hitX = null, hitY = null;
+            for (const p of SNAP_POINTS) {
+                if (Math.abs(rawX - p) <= SNAP_DIST) { sx = p; hitX = p; break; }
+            }
+            for (const p of SNAP_POINTS) {
+                if (Math.abs(rawY - p) <= SNAP_DIST) { sy = p; hitY = p; break; }
+            }
+            state.snapX = hitX;
+            state.snapY = hitY;
+            const hash = `${hitX ?? ''}_${hitY ?? ''}`;
+            if ((hitX !== null || hitY !== null) && hash !== state.lastSnapHash) {
+                if (navigator.vibrate) try { navigator.vibrate(12); } catch (e) {}
+            }
+            state.lastSnapHash = hash;
+            return { x: sx, y: sy };
+        }
+
+        function clientToNorm(clientX, clientY) {
+            const rect = canvas.getBoundingClientRect();
+            return {
+                nx: Math.max(0, Math.min(1, (clientX - rect.left) / rect.width)),
+                ny: Math.max(0, Math.min(1, (clientY - rect.top) / rect.height))
+            };
+        }
+
+        let dragStartPt = null;
+        let dragStartCenter = null;
+        let pinchStartDist = null;
+        let pinchStartScale = null;
+
+        canvas.addEventListener('touchstart', (e) => {
+            if (e.touches.length === 1) {
+                e.preventDefault();
+                const { nx, ny } = clientToNorm(e.touches[0].clientX, e.touches[0].clientY);
+                const hit = detectLayerAtPoint(nx, ny);
+                state.selectedLayer = hit;
+                updateSelectionHud();
+
+                if (hit) {
+                    state.isDragging = true;
+                    dragStartPt = { nx, ny };
+                    const box = getLayerHitBox(hit);
+                    dragStartCenter = { cx: box.cx, cy: box.cy };
+                } else {
+                    state.isDragging = false;
+                }
+            } else if (e.touches.length === 2 && state.selectedLayer) {
+                e.preventDefault();
+                state.isDragging = false;
+                state.snapX = null; state.snapY = null;
+                pinchStartDist = Math.hypot(
+                    e.touches[1].clientX - e.touches[0].clientX,
+                    e.touches[1].clientY - e.touches[0].clientY
+                );
+                if (state.selectedLayer === 'visualizer') pinchStartScale = state.visScale;
+                else if (state.selectedLayer === 'logo') pinchStartScale = state.logoScale;
+                else pinchStartScale = state.textScale;
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+            if (e.touches.length === 1 && state.isDragging && state.selectedLayer && dragStartPt) {
+                e.preventDefault();
+                const { nx, ny } = clientToNorm(e.touches[0].clientX, e.touches[0].clientY);
+                const snapped = applyMagnet(
+                    dragStartCenter.cx + (nx - dragStartPt.nx),
+                    dragStartCenter.cy + (ny - dragStartPt.ny)
+                );
+                const cx = Math.max(0.03, Math.min(0.97, snapped.x));
+                const cy = Math.max(0.03, Math.min(0.97, snapped.y));
+                if (state.selectedLayer === 'visualizer') { state.visX = cx; state.visY = cy; }
+                else if (state.selectedLayer === 'logo') { state.logoX = cx; state.logoY = cy; }
+                else if (state.selectedLayer === 'text') { state.textX = cx; state.textY = cy; }
+            } else if (e.touches.length === 2 && state.selectedLayer && pinchStartDist) {
+                e.preventDefault();
+                const curDist = Math.hypot(
+                    e.touches[1].clientX - e.touches[0].clientX,
+                    e.touches[1].clientY - e.touches[0].clientY
+                );
+                const ratio = curDist / Math.max(10, pinchStartDist);
+                if (state.selectedLayer === 'visualizer') state.visScale = Math.max(0.20, Math.min(2.50, pinchStartScale * ratio));
+                else if (state.selectedLayer === 'logo') state.logoScale = Math.max(0.08, Math.min(0.90, pinchStartScale * ratio));
+                else state.textScale = Math.max(0.25, Math.min(2.50, pinchStartScale * ratio));
+                updateSelectionHud();
+            }
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', () => {
+            state.isDragging = false;
+            state.snapX = null;
+            state.snapY = null;
+            state.lastSnapHash = '';
+            pinchStartDist = null;
+        });
+
+        canvas.addEventListener('mousedown', (e) => {
+            const { nx, ny } = clientToNorm(e.clientX, e.clientY);
+            const hit = detectLayerAtPoint(nx, ny);
+            state.selectedLayer = hit;
+            updateSelectionHud();
+
+            if (hit) {
+                state.isDragging = true;
+                dragStartPt = { nx, ny };
+                const box = getLayerHitBox(hit);
+                dragStartCenter = { cx: box.cx, cy: box.cy };
+            }
+        });
+
+        window.addEventListener('mousemove', (e) => {
+            if (!state.isDragging || !state.selectedLayer || !dragStartPt) return;
+            const { nx, ny } = clientToNorm(e.clientX, e.clientY);
+            const snapped = applyMagnet(
+                dragStartCenter.cx + (nx - dragStartPt.nx),
+                dragStartCenter.cy + (ny - dragStartPt.ny)
+            );
+            const cx = Math.max(0.03, Math.min(0.97, snapped.x));
+            const cy = Math.max(0.03, Math.min(0.97, snapped.y));
+            if (state.selectedLayer === 'visualizer') { state.visX = cx; state.visY = cy; }
+            else if (state.selectedLayer === 'logo') { state.logoX = cx; state.logoY = cy; }
+            else if (state.selectedLayer === 'text') { state.textX = cx; state.textY = cy; }
+        });
+
+        window.addEventListener('mouseup', () => {
+            state.isDragging = false;
+            state.snapX = null;
+            state.snapY = null;
+            state.lastSnapHash = '';
+        });
+
+        canvas.addEventListener('wheel', (e) => {
+            if (!state.selectedLayer) return;
+            e.preventDefault();
+            const factor = e.deltaY < 0 ? 1.06 : 0.94;
+            if (state.selectedLayer === 'visualizer') state.visScale = Math.max(0.20, Math.min(2.50, state.visScale * factor));
+            else if (state.selectedLayer === 'logo') state.logoScale = Math.max(0.08, Math.min(0.90, state.logoScale * factor));
+            else state.textScale = Math.max(0.25, Math.min(2.50, state.textScale * factor));
+            updateSelectionHud();
+        }, { passive: false });
+
+        document.addEventListener('pointerdown', (e) => {
+            if (e.target !== canvas && state.selectedLayer !== null) {
+                state.selectedLayer = null;
+                state.isDragging = false;
+                updateSelectionHud();
+            }
+        });
+
+        // =========================================================================
+        // 5. 50 VISUALIZER'IN TAMAMI İÇİN GERÇEK ZAMANLI AUDIO-REACTIVE MOTOR
+        // =========================================================================
+        const THUMB_SAMPLE_FREQ = new Float32Array(256);
+        for (let i = 0; i < 256; i++) {
+            THUMB_SAMPLE_FREQ[i] = Math.max(25, Math.min(252, 225 * Math.exp(-i * 0.017) + Math.sin(i * 0.4) * 48));
+        }
+
+        const peakCaps = new Float32Array(96);
+
+        function shapeBandEnergy(rawNorm, floorBase, gainFactor, kickBoost = 0) {
+            const floor = Math.min(0.65, floorBase);
+            const normalized = Math.max(0, (rawNorm - floor) / Math.max(0.25, 1 - floor));
+            const curved = Math.pow(normalized, 2.1) * gainFactor * 1.65;
+            return Math.min(1.85, 0.14 + curved + kickBoost);
+        }
+
+        function drawVisualizerByStyle(ctx, styleId, cx, cy, W, H, scale, timeSec, freq, pal, kickImpulse = 0) {
+            const minD = Math.min(W, H) * scale;
+            const sW = W * scale;
+            const sH = H * scale;
+
+            let bSum = 0, mSum = 0, tSum = 0;
+            for (let i = 0; i < 12; i++) bSum += freq[i] || 0;
+            for (let i = 12; i < 56; i++) mSum += freq[i] || 0;
+            for (let i = 56; i < 128; i++) tSum += freq[i] || 0;
+
+            const rawBass = (bSum / 12) / 255;
+            const rawMid = (mSum / 44) / 255;
+            const rawTreble = (tSum / 72) / 255;
+
+            const gainMult = state.gain / 1.5;
+            const kick = Math.min(1.2, kickImpulse * gainMult);
+            const bass = shapeBandEnergy(rawBass, 0.16, gainMult, kick * 0.65);
+            const mid = shapeBandEnergy(rawMid, 0.14, gainMult, kick * 0.30);
+            const treble = shapeBandEnergy(rawTreble, 0.12, gainMult, kick * 0.25);
+
+            const binVal = (idx, bassWeight = 0.35) => {
+                const raw = (freq[Math.min(255, Math.max(0, idx))] || 0) / 255;
+                const shaped = Math.pow(Math.max(0, (raw - 0.12) / 0.88), 1.95) * gainMult;
+                return Math.min(1.8, 0.08 + shaped * 1.35 + kick * bassWeight);
+            };
+
+            ctx.save();
+            ctx.shadowBlur = Math.min(8, Math.max(2, minD * 0.014 * (0.4 + bass * 0.6)));
+            ctx.shadowColor = pal.primary;
+
+            switch (styleId) {
+                case 'circularHalo': {
+                    const r0 = minD * 0.19 + bass * (minD * 0.075) + kick * (minD * 0.03);
+                    const bars = 72;
+                    ctx.translate(cx, cy);
+                    for (let i = 0; i < bars; i++) {
+                        const v = binVal((i % 36) * 2 + 1, 0.45);
+                        const bh = Math.max(3, v * (minD * 0.21));
+                        ctx.save();
+                        ctx.rotate((i / bars) * Math.PI * 2);
+                        ctx.fillStyle = i % 2 === 0 ? pal.primary : pal.secondary;
+                        const bw = Math.max(1.4, (2 * Math.PI * r0) / bars * 0.58);
+                        ctx.fillRect(-bw / 2, r0 + 3, bw, bh);
+                        ctx.restore();
+                    }
+                    ctx.strokeStyle = pal.accent;
+                    ctx.lineWidth = Math.max(1.8, minD * 0.008 * (0.8 + bass * 0.65));
+                    ctx.beginPath(); ctx.arc(0, 0, r0, 0, Math.PI * 2); ctx.stroke();
+                    break;
+                }
+
+                case 'horizontalWave': {
+                    const w = sW * 0.86, sx = cx - w / 2, amp = sH * 0.23;
+                    ctx.strokeStyle = pal.secondary;
+                    ctx.lineWidth = Math.max(2, minD * 0.01 * (0.7 + bass * 0.6));
+                    ctx.beginPath();
+                    for (let i = 0; i <= 72; i++) {
+                        const t = i / 72;
+                        const fv = binVal(Math.floor(Math.abs(t - 0.5) * 130) + 1, 0.5);
+                        const y = cy + Math.sin(t * Math.PI * 7 + timeSec * (4.5 + bass * 2)) * fv * amp;
+                        if (i === 0) ctx.moveTo(sx + t * w, y); else ctx.lineTo(sx + t * w, y);
+                    }
+                    ctx.stroke();
+                    break;
+                }
+
+                case 'mirrorSpectrum': {
+                    const bars = 56, w = sW * 0.84, sx = cx - w / 2, step = w / bars;
+                    const bw = Math.max(1.3, step * 0.64);
+                    for (let i = 0; i < bars; i++) {
+                        const dist = Math.abs(i - bars / 2) / (bars / 2);
+                        const fv = binVal(Math.floor(dist * 80) + 1, 0.45);
+                        const bh = Math.max(3, fv * (sH * 0.23));
+                        if (bh > peakCaps[i]) peakCaps[i] = bh; else peakCaps[i] = Math.max(3, peakCaps[i] - 2.4);
+                        ctx.fillStyle = pal.primary;
+                        ctx.fillRect(sx + i * step, cy - bh - 1, bw, bh);
+                        ctx.fillStyle = pal.accent;
+                        ctx.fillRect(sx + i * step, cy - peakCaps[i] - 4, bw, Math.max(1.4, minD * 0.005));
+                        ctx.globalAlpha = 0.48;
+                        ctx.fillStyle = pal.secondary;
+                        ctx.fillRect(sx + i * step, cy + 1, bw, bh * 0.68);
+                        ctx.globalAlpha = 1;
+                    }
+                    break;
+                }
+
+                case 'pulseRings': {
+                    ctx.translate(cx, cy);
+                    for (let k = 0; k < 4; k++) {
+                        const e = k === 0 ? bass : (k === 1 ? mid : treble);
+                        const r = minD * (0.09 + k * 0.068) + e * (minD * 0.085) + kick * (minD * 0.035);
+                        ctx.strokeStyle = k % 2 === 0 ? pal.primary : pal.accent;
+                        ctx.lineWidth = Math.max(1.5, minD * (0.012 - k * 0.002) * (0.7 + kick));
+                        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+                    }
+                    break;
+                }
+
+                case 'classicBars': {
+                    const bars = 36, w = sW * 0.84, sx = cx - w / 2, step = w / bars;
+                    const baseY = cy + sH * 0.21;
+                    for (let i = 0; i < bars; i++) {
+                        const fv = binVal(i * 2 + 1, 0.4);
+                        const bh = Math.max(4, fv * (sH * 0.34));
+                        ctx.fillStyle = i % 2 === 0 ? pal.primary : pal.secondary;
+                        ctx.beginPath();
+                        ctx.roundRect(sx + i * step, baseY - bh, Math.max(1.6, step * 0.68), bh, 3);
+                        ctx.fill();
+                    }
+                    break;
+                }
+
+                case 'dualHorizon': {
+                    const w = sW * 0.88, sx = cx - w / 2;
+                    [-1, 1].forEach(dir => {
+                        ctx.strokeStyle = dir < 0 ? pal.primary : pal.secondary;
+                        ctx.lineWidth = Math.max(1.8, minD * 0.008 * (0.7 + bass * 0.5));
+                        ctx.beginPath();
+                        for (let i = 0; i <= 52; i++) {
+                            const t = i / 52;
+                            const fv = binVal(i * 2 + 1, 0.45);
+                            const y = cy + dir * (sH * 0.02 + fv * (sH * 0.21));
+                            if (i === 0) ctx.moveTo(sx + t * w, y); else ctx.lineTo(sx + t * w, y);
+                        }
+                        ctx.stroke();
+                    });
+                    break;
+                }
+
+                case 'dotMatrix': {
+                    const cols = 18, rows = 9, mw = sW * 0.82, mh = sH * 0.42;
+                    const sx = cx - mw / 2, sy = cy + mh / 2, cw = mw / cols, ch = mh / rows;
+                    for (let c = 0; c < cols; c++) {
+                        const active = Math.min(rows, Math.ceil(binVal(c * 5 + 1, 0.4) * (rows * 0.78)));
+                        for (let r = 0; r < active; r++) {
+                            ctx.fillStyle = r > 6 ? pal.accent : (r > 3 ? pal.secondary : pal.primary);
+                            ctx.beginPath();
+                            ctx.arc(sx + (c + 0.5) * cw, sy - (r + 0.5) * ch, Math.max(1.6, Math.min(cw, ch) * 0.36), 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                    }
+                    break;
+                }
+
+                case 'neonRibbon': {
+                    const w = sW * 0.88, sx = cx - w / 2;
+                    for (let l = 0; l < 3; l++) {
+                        ctx.strokeStyle = l === 0 ? pal.primary : (l === 1 ? pal.secondary : pal.accent);
+                        ctx.lineWidth = Math.max(1.6, minD * (0.011 - l * 0.002) * (0.7 + bass * 0.4));
+                        ctx.beginPath();
+                        for (let i = 0; i <= 60; i++) {
+                            const t = i / 60;
+                            const fv = binVal(Math.floor(t * 90) + l * 4, 0.45);
+                            const y = cy + Math.sin(t * 8 + timeSec * (4.5 + bass * 2) + l * 0.9) * (sH * 0.19) * (0.15 + fv);
+                            if (i === 0) ctx.moveTo(sx + t * w, y); else ctx.lineTo(sx + t * w, y);
+                        }
+                        ctx.stroke();
+                    }
+                    break;
+                }
+
+                case 'radialDots': {
+                    ctx.translate(cx, cy);
+                    const count = 48, baseR = minD * (0.16 + kick * 0.05);
+                    for (let i = 0; i < count; i++) {
+                        const fv = binVal((i % 24) * 3 + 1, 0.45);
+                        const r = baseR + fv * (minD * 0.19);
+                        const a = (i / count) * Math.PI * 2 + timeSec * (0.4 + bass * 0.7);
+                        ctx.fillStyle = i % 2 === 0 ? pal.secondary : pal.accent;
+                        ctx.beginPath();
+                        ctx.arc(Math.cos(a) * r, Math.sin(a) * r, Math.max(1.6, minD * 0.011 * (0.4 + fv)), 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    break;
+                }
+
+                case 'bassOrb': {
+                    ctx.translate(cx, cy);
+                    const r = minD * 0.15 + bass * (minD * 0.14) + kick * (minD * 0.05);
+                    const g = ctx.createRadialGradient(0, 0, r * 0.08, 0, 0, r);
+                    g.addColorStop(0, pal.accent);
+                    g.addColorStop(0.5, pal.primary);
+                    g.addColorStop(1, 'rgba(0,0,0,0)');
+                    ctx.fillStyle = g;
+                    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+                    break;
+                }
+
+                case 'retroVinyl':
+                case 'vinylScratch': {
+                    const r = minD * 0.24 + bass * (minD * 0.055) + kick * (minD * 0.025);
+                    ctx.translate(cx, cy);
+                    const rot = styleId === 'vinylScratch'
+                        ? Math.sin(timeSec * 5.5) * (0.7 + bass * 1.1)
+                        : timeSec * (1.2 + mid * 2.2);
+                    ctx.rotate(rot);
+                    ctx.fillStyle = '#141822';
+                    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+                    ctx.strokeStyle = pal.primary;
+                    ctx.lineWidth = Math.max(1.1, minD * 0.0045);
+                    for (let gr = r * 0.42; gr < r * 0.94; gr += r * 0.13) {
+                        ctx.beginPath(); ctx.arc(0, 0, gr, 0, Math.PI * 2); ctx.stroke();
+                    }
+                    ctx.strokeStyle = pal.accent;
+                    ctx.lineWidth = Math.max(2, minD * 0.009);
+                    ctx.beginPath(); ctx.arc(0, 0, r * 0.68, 0, Math.PI * (0.25 + bass * 0.95)); ctx.stroke();
+
+                    ctx.fillStyle = pal.primary;
+                    ctx.beginPath(); ctx.arc(0, 0, r * (0.30 + bass * 0.06), 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#080a0f';
+                    ctx.beginPath(); ctx.arc(0, 0, r * 0.07, 0, Math.PI * 2); ctx.fill();
+                    break;
+                }
+
+                case 'liquidBlob': {
+                    const baseR = minD * 0.19 + bass * (minD * 0.08) + kick * (minD * 0.035);
+                    ctx.translate(cx, cy);
+                    ctx.fillStyle = pal.primary;
+                    ctx.beginPath();
+                    for (let i = 0; i <= 54; i++) {
+                        const a = (i / 54) * Math.PI * 2;
+                        const fv = binVal((i % 27) * 3 + 1, 0.4);
+                        const r = baseR + Math.sin(a * 5 + timeSec * 4.5) * (minD * 0.05) * (0.3 + mid) + fv * (minD * 0.085);
+                        const px = Math.cos(a) * r, py = Math.sin(a) * r;
+                        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                    }
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.strokeStyle = pal.accent;
+                    ctx.lineWidth = Math.max(1.4, minD * 0.007);
+                    ctx.stroke();
+                    break;
+                }
+
+                case 'cosmicTunnel':
+                case 'cyberTunnel': {
+                    ctx.translate(cx, cy);
+                    const rings = 9;
+                    const speed = 0.45 + bass * 0.85 + kick * 0.5;
+                    for (let i = 0; i < rings; i++) {
+                        const p = ((timeSec * speed + i / rings) % 1);
+                        const r = Math.pow(p, 1.45) * (minD * 0.45) * (0.75 + bass * 0.35 + kick * 0.15);
+                        ctx.strokeStyle = i % 2 === 0 ? pal.primary : pal.secondary;
+                        ctx.lineWidth = Math.max(1.2, p * (minD * 0.015) * (0.5 + mid * 0.8));
+                        if (styleId === 'cyberTunnel') ctx.strokeRect(-r, -r * 0.75, r * 2, r * 1.5);
+                        else { ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke(); }
+                    }
+                    break;
+                }
+
+                case 'emberWaves': {
+                    const baseY = cy + sH * 0.28, w = sW * 0.92, sx = cx - w / 2;
+                    ctx.fillStyle = pal.primary;
+                    ctx.globalAlpha = 0.85;
+                    ctx.beginPath();
+                    ctx.moveTo(sx, baseY);
+                    for (let i = 0; i <= 36; i++) {
+                        const t = i / 36;
+                        const fv = binVal((i % 18) * 4 + 1, 0.5);
+                        const fh = minD * 0.04 + fv * (minD * 0.29) + Math.sin(t * 11 + timeSec * 5.5) * (minD * 0.04) * (0.4 + bass);
+                        ctx.lineTo(sx + t * w, baseY - fh);
+                    }
+                    ctx.lineTo(sx + w, baseY);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.globalAlpha = 1;
+                    break;
+                }
+
+                case 'neonFrame': {
+                    const fw = sW * (0.80 + bass * 0.06 + kick * 0.03);
+                    const fh = sH * (0.76 + bass * 0.06 + kick * 0.03);
+                    ctx.strokeStyle = pal.primary;
+                    ctx.lineWidth = Math.max(2, (minD * 0.014) * (0.4 + bass + kick));
+                    ctx.strokeRect(cx - fw / 2, cy - fh / 2, fw, fh);
+                    ctx.strokeStyle = pal.accent;
+                    ctx.lineWidth = Math.max(1.2, minD * 0.005 * (0.5 + treble));
+                    ctx.strokeRect(cx - fw * 0.46, cy - fh * 0.46, fw * 0.92, fh * 0.92);
+                    break;
+                }
+
+                case 'ekgLaser': {
+                    const w = sW * 0.88, sx = cx - w / 2;
+                    ctx.strokeStyle = pal.accent;
+                    ctx.lineWidth = Math.max(1.8, minD * 0.009 * (0.7 + bass * 0.6));
+                    ctx.beginPath();
+                    for (let i = 0; i <= 68; i++) {
+                        const t = i / 68;
+                        const env = Math.exp(-Math.pow((t - 0.5) * 4.0, 2));
+                        const fv = binVal(i + 1, 0.55) * env;
+                        const y = cy + (i % 2 === 0 ? -1 : 1) * fv * (sH * 0.34);
+                        if (i === 0) ctx.moveTo(sx + t * w, y); else ctx.lineTo(sx + t * w, y);
+                    }
+                    ctx.stroke();
+                    break;
+                }
+
+                case 'geoStar':
+                case 'sacredMandala': {
+                    const r1 = minD * 0.24 + bass * (minD * 0.085) + kick * (minD * 0.03);
+                    ctx.translate(cx, cy);
+                    ctx.rotate(timeSec * (0.35 + mid * 0.5));
+                    ctx.strokeStyle = pal.primary;
+                    ctx.lineWidth = Math.max(1.5, minD * 0.007 * (0.7 + bass * 0.4));
+                    const pts = styleId === 'sacredMandala' ? 24 : 16;
+                    ctx.beginPath();
+                    for (let i = 0; i < pts; i++) {
+                        const fv = binVal((i % 12) * 5 + 1, 0.4);
+                        const r = i % 2 === 0 ? (r1 + fv * minD * 0.09) : r1 * 0.58;
+                        const a = (i * Math.PI * 2) / pts;
+                        if (i === 0) ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+                        else ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+                    }
+                    ctx.closePath();
+                    ctx.stroke();
+                    break;
+                }
+
+                case 'cassetteDeck': {
+                    const cw = minD * (0.60 + kick * 0.03), ch = minD * (0.36 + kick * 0.03);
+                    ctx.strokeStyle = pal.primary;
+                    ctx.lineWidth = Math.max(1.5, minD * 0.007);
+                    ctx.strokeRect(cx - cw / 2, cy - ch / 2, cw, ch);
+                    const reelR = ch * 0.22 + bass * (ch * 0.08);
+                    [-cw * 0.24, cw * 0.24].forEach(dx => {
+                        ctx.save();
+                        ctx.translate(cx + dx, cy);
+                        ctx.rotate(timeSec * (1.8 + mid * 2.4));
+                        ctx.beginPath(); ctx.arc(0, 0, reelR, 0, Math.PI * 2); ctx.stroke();
+                        for (let k = 0; k < 3; k++) {
+                            const a = (k * Math.PI * 2) / 3;
+                            ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(a) * reelR, Math.sin(a) * reelR); ctx.stroke();
+                        }
+                        ctx.restore();
+                    });
+                    break;
+                }
+
+                case 'soundVortex':
+                case 'galaxySpiral': {
+                    ctx.translate(cx, cy);
+                    ctx.rotate(timeSec * (0.4 + mid * 0.8 + bass * 0.4));
+                    for (let arm = 0; arm < 3; arm++) {
+                        const baseA = (arm * Math.PI * 2) / 3;
+                        for (let i = 1; i < 30; i++) {
+                            const fv = binVal(i * 3, 0.4);
+                            const r = (i / 30) * (minD * 0.35) * (0.75 + bass * 0.35);
+                            const a = baseA + i * 0.24;
+                            ctx.fillStyle = i % 2 === 0 ? pal.primary : pal.accent;
+                            ctx.beginPath();
+                            ctx.arc(Math.cos(a) * r, Math.sin(a) * r, Math.max(1.3, (minD * 0.008) * (0.4 + fv)), 0, Math.PI * 2);
+                            ctx.fill();
+                        }
+                    }
+                    break;
+                }
+
+                case 'solarFlare':
+                case 'supernovaBurst': {
+                    const r = minD * 0.12 + bass * (minD * 0.065) + kick * (minD * 0.03);
+                    ctx.translate(cx, cy);
+                    ctx.fillStyle = pal.secondary;
+                    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+                    for (let i = 0; i < 40; i++) {
+                        const fv = binVal(i * 3 + 1, 0.45);
+                        const len = r + fv * (minD * 0.27);
+                        const a = (i / 40) * Math.PI * 2 + timeSec * 0.3;
+                        ctx.strokeStyle = i % 2 === 0 ? pal.primary : pal.accent;
+                        ctx.lineWidth = Math.max(1.3, minD * 0.0065);
+                        ctx.beginPath();
+                        ctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+                        ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+                        ctx.stroke();
+                    }
+                    break;
+                }
+
+                case 'crystalPrism':
+                case 'prismBeams': {
+                    ctx.translate(cx, cy);
+                    const h = minD * 0.25 + bass * (minD * 0.08) + kick * (minD * 0.03);
+                    ctx.strokeStyle = pal.accent;
+                    ctx.lineWidth = Math.max(1.8, minD * 0.008);
+                    ctx.beginPath();
+                    ctx.moveTo(0, -h * 0.65); ctx.lineTo(h * 0.7, h * 0.5); ctx.lineTo(-h * 0.7, h * 0.5);
+                    ctx.closePath();
+                    ctx.stroke();
+                    [pal.primary, pal.secondary, pal.accent].forEach((col, idx) => {
+                        const e = idx === 0 ? bass : (idx === 1 ? mid : treble);
+                        ctx.strokeStyle = col;
+                        ctx.lineWidth = Math.max(1.5, minD * (0.006 + e * 0.009));
+                        ctx.beginPath();
+                        ctx.moveTo(h * 0.2, -h * 0.05);
+                        ctx.lineTo(sW * 0.44, (idx - 1) * (sH * (0.08 + e * 0.11)));
+                        ctx.stroke();
+                    });
+                    break;
+                }
+
+                case 'cyberGrid': {
+                    const w = sW * 0.88, h = sH * 0.44;
+                    ctx.strokeStyle = pal.primary;
+                    ctx.lineWidth = Math.max(1.2, minD * 0.005 * (0.7 + bass * 0.7));
+                    for (let r = 0; r <= 5; r++) {
+                        const y = cy + (r / 5) * h * 0.65 + Math.sin(timeSec * 4.5 + r) * (bass * 11 + kick * 6);
+                        ctx.beginPath(); ctx.moveTo(cx - w / 2, y); ctx.lineTo(cx + w / 2, y); ctx.stroke();
+                    }
+                    for (let c = -6; c <= 6; c++) {
+                        ctx.beginPath();
+                        ctx.moveTo(cx + c * (w * 0.03), cy);
+                        ctx.lineTo(cx + c * (w * 0.08), cy + h * 0.65);
+                        ctx.stroke();
+                    }
+                    break;
+                }
+
+                case 'dnaHelix': {
+                    const w = sW * 0.82, sx = cx - w / 2;
+                    for (let i = 0; i <= 26; i++) {
+                        const t = i / 26;
+                        const fv = binVal(i * 3 + 1, 0.45);
+                        const amp = sH * (0.06 + fv * 0.19);
+                        const x = sx + t * w;
+                        const phase = t * Math.PI * 4 + timeSec * (3.5 + mid * 1.5);
+                        const y1 = cy + Math.sin(phase) * amp, y2 = cy - Math.sin(phase) * amp;
+                        ctx.strokeStyle = pal.primary;
+                        ctx.lineWidth = Math.max(1.1, minD * 0.004);
+                        ctx.beginPath(); ctx.moveTo(x, y1); ctx.lineTo(x, y2); ctx.stroke();
+                        ctx.fillStyle = pal.secondary;
+                        ctx.beginPath(); ctx.arc(x, y1, Math.max(2, minD * 0.01 * (0.6 + fv * 0.4)), 0, Math.PI * 2); ctx.fill();
+                        ctx.fillStyle = pal.accent;
+                        ctx.beginPath(); ctx.arc(x, y2, Math.max(2, minD * 0.01 * (0.6 + fv * 0.4)), 0, Math.PI * 2); ctx.fill();
+                    }
+                    break;
+                }
+
+                case 'ripplePond': {
+                    ctx.translate(cx, cy);
+                    for (let i = 0; i < 5; i++) {
+                        const p = ((timeSec * (0.45 + bass * 0.6 + kick * 0.35) + i * 0.2) % 1);
+                        ctx.globalAlpha = (1 - p) * 0.95;
+                        ctx.strokeStyle = i % 2 === 0 ? pal.primary : pal.accent;
+                        ctx.lineWidth = Math.max(1.3, minD * 0.007);
+                        ctx.beginPath();
+                        ctx.ellipse(0, 0, p * (minD * 0.45), p * (minD * 0.21), 0, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
+                    ctx.globalAlpha = 1;
+                    break;
+                }
+
+                case 'auroraCurtain': {
+                    const w = sW * 0.88, sx = cx - w / 2;
+                    const grad = ctx.createLinearGradient(0, cy - sH * 0.28, 0, cy + sH * 0.2);
+                    grad.addColorStop(0, 'rgba(0,0,0,0)');
+                    grad.addColorStop(0.5, pal.primary);
+                    grad.addColorStop(1, 'rgba(0,0,0,0)');
+                    ctx.fillStyle = grad;
+                    ctx.beginPath();
+                    ctx.moveTo(sx, cy + sH * 0.16);
+                    for (let i = 0; i <= 34; i++) {
+                        const t = i / 34;
+                        const fv = binVal(i * 3, 0.4);
+                        const h = sH * (0.08 + fv * 0.22) + Math.sin(t * 7 + timeSec * 2.8) * (sH * 0.07);
+                        ctx.lineTo(sx + t * w, cy - h);
+                    }
+                    ctx.lineTo(sx + w, cy + sH * 0.16);
+                    ctx.closePath();
+                    ctx.fill();
+                    break;
+                }
+
+                case 'pianoSpectrum': {
+                    const keys = 24, w = sW * 0.84, sx = cx - w / 2, kw = w / keys;
+                    const kh = sH * 0.26, topY = cy - kh / 2;
+                    for (let i = 0; i < keys; i++) {
+                        const fv = binVal(i * 4 + 1, 0.35);
+                        ctx.fillStyle = fv > 0.55 ? pal.primary : '#181e2c';
+                        ctx.strokeStyle = pal.secondary;
+                        ctx.lineWidth = 1;
+                        const drop = fv * (sH * 0.075);
+                        ctx.fillRect(sx + i * kw + 1, topY + drop, kw - 2, kh);
+                        ctx.strokeRect(sx + i * kw + 1, topY + drop, kw - 2, kh);
+                    }
+                    break;
+                }
+
+                case 'soundRadar': {
+                    ctx.translate(cx, cy);
+                    const r = minD * (0.30 + kick * 0.04);
+                    ctx.strokeStyle = pal.primary;
+                    ctx.lineWidth = Math.max(1.3, minD * 0.0055);
+                    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+                    ctx.beginPath(); ctx.arc(0, 0, r * 0.55, 0, Math.PI * 2); ctx.stroke();
+                    const sweepA = timeSec * (2.4 + mid * 1.2);
+                    ctx.strokeStyle = pal.accent;
+                    ctx.lineWidth = Math.max(2, minD * 0.009);
+                    ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(sweepA) * r, Math.sin(sweepA) * r); ctx.stroke();
+                    for (let i = 0; i < 8; i++) {
+                        const fv = binVal(i * 10 + 1, 0.45);
+                        const ba = i * 0.8;
+                        const br = r * (0.20 + fv * 0.65);
+                        ctx.fillStyle = pal.secondary;
+                        ctx.beginPath(); ctx.arc(Math.cos(ba) * br, Math.sin(ba) * br, Math.max(2, minD * 0.013 * (0.4 + fv)), 0, Math.PI * 2); ctx.fill();
+                    }
+                    break;
+                }
+
+                case 'plasmaRing':
+                case 'electricArc': {
+                    ctx.translate(cx, cy);
+                    const r = minD * 0.23 + bass * (minD * 0.055) + kick * (minD * 0.025);
+                    ctx.strokeStyle = pal.accent;
+                    ctx.lineWidth = Math.max(1.6, minD * 0.008);
+                    ctx.beginPath();
+                    for (let i = 0; i <= 48; i++) {
+                        const a = (i / 48) * Math.PI * 2;
+                        const fv = binVal((i % 24) * 3, 0.45);
+                        const jitter = Math.sin(i * 13 + timeSec * 24) * (minD * 0.055) * (0.2 + fv);
+                        const px = Math.cos(a) * (r + jitter), py = Math.sin(a) * (r + jitter);
+                        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                    }
+                    ctx.closePath();
+                    ctx.stroke();
+                    break;
+                }
+
+                case 'digitalRain': {
+                    const cols = 22, w = sW * 0.84, sx = cx - w / 2;
+                    for (let c = 0; c < cols; c++) {
+                        const fv = binVal(c * 4 + 1, 0.4);
+                        const x = sx + (c / cols) * w;
+                        const dropY = cy - sH * 0.25 + (((timeSec * (0.6 + fv * 1.1) + c * 0.37) % 1) * (sH * 0.5));
+                        const len = sH * (0.05 + fv * 0.18);
+                        ctx.strokeStyle = c % 3 === 0 ? pal.accent : pal.primary;
+                        ctx.lineWidth = Math.max(1.5, minD * 0.0065);
+                        ctx.beginPath(); ctx.moveTo(x, dropY - len); ctx.lineTo(x, dropY); ctx.stroke();
+                    }
+                    break;
+                }
+
+                case 'neonButterfly':
+                case 'infinityWave': {
+                    ctx.translate(cx, cy);
+                    const r = minD * 0.25 + bass * (minD * 0.09) + kick * (minD * 0.04);
+                    ctx.strokeStyle = pal.secondary;
+                    ctx.lineWidth = Math.max(1.8, minD * 0.009);
+                    ctx.beginPath();
+                    for (let i = 0; i <= 80; i++) {
+                        const t = (i / 80) * Math.PI * 2;
+                        const fv = binVal((i % 40) * 2, 0.4);
+                        const d = 1 + Math.sin(t) ** 2;
+                        const scaleR = r * (0.78 + fv * 0.30);
+                        const px = (scaleR * Math.cos(t)) / d, py = (scaleR * Math.sin(t) * Math.cos(t)) / d;
+                        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                    }
+                    ctx.stroke();
+                    break;
+                }
+
+                case 'orbitMoons': {
+                    ctx.translate(cx, cy);
+                    ctx.fillStyle = pal.primary;
+                    ctx.beginPath(); ctx.arc(0, 0, minD * (0.075 + bass * 0.055 + kick * 0.025), 0, Math.PI * 2); ctx.fill();
+                    for (let m = 0; m < 6; m++) {
+                        const fv = binVal(m * 12 + 1, 0.45);
+                        const orbitR = minD * (0.17 + m * 0.045);
+                        const a = timeSec * (1.2 - m * 0.12 + mid * 0.5) + m * 1.1;
+                        ctx.strokeStyle = 'rgba(255,255,255,0.16)';
+                        ctx.lineWidth = 1;
+                        ctx.beginPath(); ctx.arc(0, 0, orbitR, 0, Math.PI * 2); ctx.stroke();
+                        ctx.fillStyle = m % 2 === 0 ? pal.secondary : pal.accent;
+                        ctx.beginPath();
+                        ctx.arc(Math.cos(a) * orbitR, Math.sin(a) * orbitR, Math.max(2, minD * (0.011 + fv * 0.018)), 0, Math.PI * 2);
+                        ctx.fill();
+                    }
+                    break;
+                }
+
+                case 'audioTornado': {
+                    ctx.translate(cx, cy);
+                    for (let i = 0; i < 12; i++) {
+                        const t = i / 11;
+                        const fv = binVal(i * 7 + 1, 0.45);
+                        const y = (t - 0.5) * (sH * 0.56);
+                        const rx = (0.14 + (1 - t) * 0.86) * (minD * 0.26) * (0.65 + fv * 0.52);
+                        ctx.strokeStyle = i % 2 === 0 ? pal.primary : pal.secondary;
+                        ctx.lineWidth = Math.max(1.3, minD * 0.0055);
+                        ctx.beginPath();
+                        ctx.ellipse(Math.sin(timeSec * 3.8 + i) * (6 + bass * 6), y, rx, rx * 0.26, 0, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
+                    break;
+                }
+
+                case 'starfieldWarp':
+                case 'meteorShower': {
+                    for (let i = 0; i < 14; i++) {
+                        const fv = binVal(i * 6 + 1, 0.45);
+                        const p = ((timeSec * (0.85 + bass * 1.1 + kick * 0.6) + i * 0.15) % 1);
+                        const mx = cx - sW * 0.36 + p * (sW * 0.72) + (i - 7) * (sW * 0.045);
+                        const my = cy - sH * 0.28 + p * (sH * 0.56);
+                        ctx.strokeStyle = i % 2 === 0 ? pal.secondary : pal.accent;
+                        ctx.lineWidth = Math.max(1.5, minD * (0.005 + fv * 0.006));
+                        ctx.beginPath();
+                        ctx.moveTo(mx - minD * (0.05 + fv * 0.08), my - minD * 0.04);
+                        ctx.lineTo(mx, my);
+                        ctx.stroke();
+                    }
+                    break;
+                }
+
+                case 'soundMountains': {
+                    const w = sW * 0.90, sx = cx - w / 2, baseY = cy + sH * 0.22;
+                    for (let layer = 0; layer < 3; layer++) {
+                        ctx.strokeStyle = layer === 0 ? pal.accent : (layer === 1 ? pal.secondary : pal.primary);
+                        ctx.lineWidth = Math.max(1.5, minD * 0.0065);
+                        ctx.beginPath();
+                        for (let i = 0; i <= 30; i++) {
+                            const t = i / 30;
+                            const fv = binVal((i % 15) * 5 + layer * 4, 0.45);
+                            const peak = Math.sin(t * Math.PI) * (sH * 0.25) * (0.2 + fv);
+                            const y = baseY - peak - layer * (sH * 0.04);
+                            if (i === 0) ctx.moveTo(sx + t * w, y); else ctx.lineTo(sx + t * w, y);
+                        }
+                        ctx.stroke();
+                    }
+                    break;
+                }
+
+                case 'quantumWeb': {
+                    const nodes = [];
+                    for (let i = 0; i < 14; i++) {
+                        const fv = binVal(i * 6 + 1, 0.45);
+                        nodes.push([
+                            cx + Math.cos(timeSec * 0.95 + i * 1.3) * (sW * (0.15 + fv * 0.21)),
+                            cy + Math.sin(timeSec * 1.15 + i * 1.9) * (sH * (0.13 + fv * 0.16))
+                        ]);
+                    }
+                    ctx.strokeStyle = pal.primary;
+                    ctx.lineWidth = 1.2;
+                    for (let i = 0; i < nodes.length; i++) {
+                        for (let j = i + 1; j < nodes.length; j++) {
+                            if (Math.hypot(nodes[i][0] - nodes[j][0], nodes[i][1] - nodes[j][1]) < minD * (0.26 + bass * 0.08)) {
+                                ctx.beginPath(); ctx.moveTo(nodes[i][0], nodes[i][1]); ctx.lineTo(nodes[j][0], nodes[j][1]); ctx.stroke();
+                            }
+                        }
+                        ctx.fillStyle = pal.accent;
+                        ctx.beginPath(); ctx.arc(nodes[i][0], nodes[i][1], Math.max(2, minD * (0.009 + kick * 0.005)), 0, Math.PI * 2); ctx.fill();
+                    }
+                    break;
+                }
+
+                case 'synthSun': {
+                    ctx.translate(cx, cy);
+                    const r = minD * 0.22 + bass * (minD * 0.07) + kick * (minD * 0.03);
+                    const g = ctx.createLinearGradient(0, -r, 0, r);
+                    g.addColorStop(0, pal.accent); g.addColorStop(0.5, pal.secondary); g.addColorStop(1, pal.primary);
+                    ctx.fillStyle = g;
+                    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+                    ctx.fillStyle = '#07090e';
+                    for (let s = 1; s <= 4; s++) ctx.fillRect(-r, (s / 5) * r, r * 2, r * 0.045 * s);
+                    break;
+                }
+
+                case 'honeycombGrid': {
+                    ctx.translate(cx, cy);
+                    const r = minD * 0.092;
+                    const cells = [[0,0],[r*1.65,0],[-r*1.65,0],[r*0.82,r*1.42],[-r*0.82,r*1.42],[r*0.82,-r*1.42],[-r*0.82,-r*1.42]];
+                    cells.forEach(([ox, oy], idx) => {
+                        const fv = binVal(idx * 10 + 1, 0.45);
+                        const hr = r * (0.58 + fv * 0.46);
+                        ctx.strokeStyle = idx === 0 ? pal.accent : pal.primary;
+                        ctx.lineWidth = Math.max(1.4, minD * 0.0055);
+                        ctx.beginPath();
+                        for (let s = 0; s < 6; s++) {
+                            const a = (s * Math.PI) / 3;
+                            const px = ox + Math.cos(a) * hr, py = oy + Math.sin(a) * hr;
+                            if (s === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                        }
+                        ctx.closePath();
+                        ctx.stroke();
+                    });
+                    break;
+                }
+
+                case 'lotusBloom':
+                case 'kaleidoscope': {
+                    ctx.translate(cx, cy);
+                    const petals = styleId === 'lotusBloom' ? 8 : 12;
+                    const r = minD * 0.23 + bass * (minD * 0.085) + kick * (minD * 0.03);
+                    ctx.rotate(timeSec * (0.3 + treble * 0.6));
+                    ctx.strokeStyle = pal.primary;
+                    ctx.lineWidth = Math.max(1.3, minD * 0.0055);
+                    for (let i = 0; i < petals; i++) {
+                        const fv = binVal(i * 6 + 1, 0.4);
+                        ctx.rotate((Math.PI * 2) / petals);
+                        ctx.beginPath();
+                        ctx.ellipse(r * (0.45 + fv * 0.20), 0, r * 0.42, r * (0.12 + fv * 0.08), 0, 0, Math.PI * 2);
+                        ctx.stroke();
+                    }
+                    break;
+                }
+
+                case 'pulseHeart': {
+                    ctx.translate(cx, cy);
+                    const s = (minD * 0.0115) * (0.9 + bass * 0.45 + kick * 0.25);
+                    ctx.strokeStyle = pal.primary;
+                    ctx.lineWidth = Math.max(2, minD * 0.01);
+                    ctx.beginPath();
+                    for (let i = 0; i <= 60; i++) {
+                        const t = (i / 60) * Math.PI * 2;
+                        const hx = 16 * Math.pow(Math.sin(t), 3) * s;
+                        const hy = -(13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)) * s;
+                        if (i === 0) ctx.moveTo(hx, hy); else ctx.lineTo(hx, hy);
+                    }
+                    ctx.closePath();
+                    ctx.stroke();
+                    break;
+                }
+
+                case 'harmonicWaves': {
+                    const w = sW * 0.88, sx = cx - w / 2;
+                    for (let l = 0; l < 4; l++) {
+                        const e = l === 0 ? bass : (l === 1 ? mid : treble);
+                        ctx.strokeStyle = l % 2 === 0 ? pal.primary : pal.secondary;
+                        ctx.globalAlpha = 0.88 - l * 0.14;
+                        ctx.lineWidth = Math.max(1.4, minD * 0.0065);
+                        ctx.beginPath();
+                        for (let i = 0; i <= 50; i++) {
+                            const t = i / 50;
+                            const y = cy + Math.sin(t * 6 + timeSec * (3.2 + bass * 1.5) + l * 0.8) * (sH * 0.18) * (0.25 + e);
+                            if (i === 0) ctx.moveTo(sx + t * w, y); else ctx.lineTo(sx + t * w, y);
+                        }
+                        ctx.stroke();
+                    }
+                    ctx.globalAlpha = 1;
+                    break;
+                }
+
+                case 'cube3D': {
+                    ctx.translate(cx, cy);
+                    const s = minD * 0.13 + bass * (minD * 0.075) + kick * (minD * 0.03);
+                    const ang = timeSec * (1.0 + mid * 0.9);
+                    const verts = [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
+                    const proj = verts.map(([x, y, z]) => {
+                        const rx = x * Math.cos(ang) - z * Math.sin(ang);
+                        const rz = x * Math.sin(ang) + z * Math.cos(ang);
+                        const ry = y * Math.cos(ang * 0.7) - rz * Math.sin(ang * 0.7);
+                        const sc = 2.4 / (3.4 + rz);
+                        return [rx * s * sc, ry * s * sc];
+                    });
+                    const edges = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+                    ctx.strokeStyle = pal.secondary;
+                    ctx.lineWidth = Math.max(1.5, minD * 0.0075);
+                    edges.forEach(([a, b]) => {
+                        ctx.beginPath(); ctx.moveTo(proj[a][0], proj[a][1]); ctx.lineTo(proj[b][0], proj[b][1]); ctx.stroke();
+                    });
+                    break;
+                }
+
+                case 'neonTriangles':
+                case 'diamondPulse': {
+                    ctx.translate(cx, cy);
+                    const sides = styleId === 'diamondPulse' ? 4 : 3;
+                    for (let k = 0; k < 3; k++) {
+                        ctx.save();
+                        ctx.rotate(timeSec * (k % 2 === 0 ? (0.35 + mid * 0.4) : -(0.45 + mid * 0.4)));
+                        const r = minD * (0.13 + k * 0.075) + bass * (minD * 0.075) + kick * (minD * 0.03);
+                        ctx.strokeStyle = k === 0 ? pal.accent : (k === 1 ? pal.secondary : pal.primary);
+                        ctx.lineWidth = Math.max(1.5, minD * 0.0065);
+                        ctx.beginPath();
+                        for (let i = 0; i < sides; i++) {
+                            const a = (i * Math.PI * 2) / sides - Math.PI / 2;
+                            const px = Math.cos(a) * r, py = Math.sin(a) * r;
+                            if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+                        }
+                        ctx.closePath();
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+                    break;
+                }
+
+                case 'sonicEye':
+                case 'speakerWoofer': {
+                    ctx.translate(cx, cy);
+                    const r = minD * 0.25 + bass * (minD * 0.05) + kick * (minD * 0.025);
+                    ctx.strokeStyle = pal.primary;
+                    ctx.lineWidth = Math.max(1.6, minD * 0.008);
+                    ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+                    const innerR = r * (0.24 + bass * 0.34 + kick * 0.14);
+                    ctx.fillStyle = pal.secondary;
+                    ctx.beginPath(); ctx.arc(0, 0, innerR, 0, Math.PI * 2); ctx.fill();
+                    if (styleId === 'sonicEye') {
+                        for (let i = 0; i < 12; i++) {
+                            const a = (i / 12) * Math.PI * 2 + timeSec * (0.6 + mid * 0.5);
+                            ctx.beginPath();
+                            ctx.moveTo(Math.cos(a) * innerR, Math.sin(a) * innerR);
+                            ctx.lineTo(Math.cos(a + 0.35) * r, Math.sin(a + 0.35) * r);
+                            ctx.stroke();
+                        }
+                    }
+                    break;
+                }
+
+                case 'bassPendulum': {
+                    const count = 15, w = sW * 0.80, sx = cx - w / 2;
+                    for (let i = 0; i < count; i++) {
+                        const fv = binVal(i * 5 + 1, 0.45);
+                        const x = sx + (i / (count - 1)) * w;
+                        const y = cy + Math.sin(timeSec * (2.6 + i * 0.22)) * (sH * 0.22) * (0.3 + fv * 0.9);
+                        ctx.strokeStyle = pal.primary;
+                        ctx.lineWidth = Math.max(1.1, minD * 0.0035);
+                        ctx.beginPath(); ctx.moveTo(x, cy - sH * 0.24); ctx.lineTo(x, y); ctx.stroke();
+                        ctx.fillStyle = pal.accent;
+                        ctx.beginPath(); ctx.arc(x, y, Math.max(2, minD * (0.013 + kick * 0.005)), 0, Math.PI * 2); ctx.fill();
+                    }
+                    break;
+                }
+
+                case 'radialSawtooth': {
+                    ctx.translate(cx, cy);
+                    ctx.rotate(timeSec * (0.4 + bass * 0.8));
+                    const teeth = 28, rIn = minD * 0.19 + bass * (minD * 0.05);
+                    ctx.strokeStyle = pal.primary;
+                    ctx.lineWidth = Math.max(1.5, minD * 0.0065);
+                    ctx.beginPath();
+                    for (let i = 0; i < teeth; i++) {
+                        const fv = binVal((i % 14) * 5 + 1, 0.45);
+                        const a1 = (i / teeth) * Math.PI * 2;
+                        const a2 = ((i + 0.5) / teeth) * Math.PI * 2;
+                        const rOut = rIn + fv * (minD * 0.16);
+                        if (i === 0) ctx.moveTo(Math.cos(a1) * rIn, Math.sin(a1) * rIn);
+                        else ctx.lineTo(Math.cos(a1) * rIn, Math.sin(a1) * rIn);
+                        ctx.lineTo(Math.cos(a2) * rOut, Math.sin(a2) * rOut);
+                    }
+                    ctx.closePath();
+                    ctx.stroke();
+                    break;
+                }
+
+                case 'equalizerArc': {
+                    ctx.translate(cx, cy + minD * 0.08);
+                    const bars = 40, r0 = minD * 0.20 + bass * (minD * 0.055);
+                    for (let i = 0; i < bars; i++) {
+                        const fv = binVal(i * 2 + 1, 0.45);
+                        const a = Math.PI + (i / (bars - 1)) * Math.PI;
+                        const len = r0 + fv * (minD * 0.22);
+                        ctx.strokeStyle = i % 2 === 0 ? pal.primary : pal.accent;
+                        ctx.lineWidth = Math.max(1.6, minD * 0.0085);
+                        ctx.beginPath();
+                        ctx.moveTo(Math.cos(a) * r0, Math.sin(a) * r0);
+                        ctx.lineTo(Math.cos(a) * len, Math.sin(a) * len);
+                        ctx.stroke();
+                    }
+                    break;
+                }
+
+                case 'gyroscopeRings': {
+                    ctx.translate(cx, cy);
+                    const r = minD * 0.24 + bass * (minD * 0.065) + kick * (minD * 0.025);
+                    for (let k = 0; k < 3; k++) {
+                        ctx.save();
+                        ctx.rotate(timeSec * (0.7 + k * 0.35 + mid * 0.5) * (k % 2 === 0 ? 1 : -1));
+                        ctx.strokeStyle = k === 0 ? pal.accent : (k === 1 ? pal.secondary : pal.primary);
+                        ctx.lineWidth = Math.max(1.5, minD * 0.0065);
+                        ctx.beginPath();
+                        ctx.ellipse(0, 0, r, r * (0.30 + mid * 0.32), 0, 0, Math.PI * 2);
+                        ctx.stroke();
+                        ctx.restore();
+                    }
+                    break;
+                }
+
+                case 'grandCrown':
+                default: {
+                    const w = sW * 0.74, sx = cx - w / 2, baseY = cy + sH * 0.14;
+                    const pts = 11;
+                    ctx.strokeStyle = pal.secondary;
+                    ctx.lineWidth = Math.max(1.9, minD * 0.0085);
+                    ctx.beginPath();
+                    ctx.moveTo(sx, baseY);
+                    for (let i = 0; i < pts; i++) {
+                        const fv = binVal(i * 6 + 1, 0.45);
+                        const px = sx + (i / (pts - 1)) * w;
+                        const py = i % 2 === 0
+                            ? baseY - sH * (0.11 + fv * 0.27)
+                            : baseY - sH * (0.05 + kick * 0.04);
+                        ctx.lineTo(px, py);
+                    }
+                    ctx.lineTo(sx + w, baseY);
+                    ctx.closePath();
+                    ctx.stroke();
+                    break;
+                }
+            }
+            ctx.restore();
+        }
+
+        // =========================================================================
+        // 6. 50 VISUALIZER THUMBNAIL AÇILIR MENÜSÜ + AKILLI ÖNİZLEME KÜÇÜLTME
+        // =========================================================================
+        function drawThumbToCanvas(targetCanvas, styleId) {
+            const tCtx = targetCanvas.getContext('2d');
+            tCtx.fillStyle = '#07090f';
+            tCtx.fillRect(0, 0, targetCanvas.width, targetCanvas.height);
+            drawVisualizerByStyle(
+                tCtx, styleId,
+                targetCanvas.width / 2, targetCanvas.height / 2,
+                targetCanvas.width, targetCanvas.height,
+                1.05, 1.4, THUMB_SAMPLE_FREQ, PALETTES[state.paletteKey]
+            );
+        }
+
+        function setDropdownOpen(open) {
+            const panel = document.getElementById('visDropdownPanel');
+            const chevron = document.getElementById('visChevronIcon');
+            const previewWrap = document.getElementById('previewWrapper');
+
+            panel.classList.toggle('hidden', !open);
+            chevron.classList.toggle('rotate-180', open);
+
+            if (window.innerWidth < 1024) {
+                previewWrap.classList.toggle('mini-mode', open);
+            } else {
+                previewWrap.classList.remove('mini-mode');
+            }
+
+            if (open) renderVisDropdownList();
+        }
+
+        function updateActiveVisButtonUI() {
+            const idx = VISUALIZER_STYLES.findIndex(v => v.id === state.styleId);
+            const item = VISUALIZER_STYLES[idx >= 0 ? idx : 0];
+            document.getElementById('activeVisNumber').textContent = `#${String((idx >= 0 ? idx : 0) + 1).padStart(2, '0')}`;
+            document.getElementById('activeVisTitle').textContent = state.lang === 'tr' ? item.tr : item.en;
+            document.getElementById('activeVisCategory').textContent = state.lang === 'tr' ? item.catTr : item.catEn;
+
+            const badge = document.getElementById('activeVisTierBadge');
+            if (!item.pro) {
+                badge.textContent = 'FREE';
+                badge.className = 'text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300';
+            } else if (state.isLifetimePro) {
+                badge.textContent = 'PRO ✓';
+                badge.className = 'text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300';
+            } else {
+                badge.textContent = '♛ PRO';
+                badge.className = 'text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/40';
+            }
+
+            drawThumbToCanvas(document.getElementById('activeVisThumbCanvas'), item.id);
+        }
+
+        function renderVisDropdownList() {
+            const container = document.getElementById('visListContainer');
+            container.innerHTML = '';
+            const q = state.visSearch.trim().toLowerCase();
+            const proUnlocked = hasProAccess();
+
+            VISUALIZER_STYLES.forEach((item, index) => {
+                if (state.visFilter === 'free' && item.pro) return;
+                if (state.visFilter === 'pro' && !item.pro) return;
+
+                const title = state.lang === 'tr' ? item.tr : item.en;
+                const cat = state.lang === 'tr' ? item.catTr : item.catEn;
+                const num = String(index + 1).padStart(2, '0');
+
+                if (q && !title.toLowerCase().includes(q) && !cat.toLowerCase().includes(q) && !num.includes(q)) return;
+
+                const isSelected = state.styleId === item.id;
+                const row = document.createElement('button');
+                row.type = 'button';
+                row.className = `w-full px-3 py-2 flex items-center justify-between gap-2.5 text-left transition ${isSelected ? 'bg-amber-500/15' : 'hover:bg-[#151b29]'}`;
+
+                const left = document.createElement('div');
+                left.className = 'flex items-center gap-2.5 min-w-0';
+
+                const thumb = document.createElement('canvas');
+                thumb.width = 64; thumb.height = 36;
+                thumb.className = `w-16 h-9 rounded-lg border ${isSelected ? 'border-amber-400' : 'border-zinc-700'} bg-black shrink-0`;
+                drawThumbToCanvas(thumb, item.id);
+
+                const meta = document.createElement('div');
+                meta.className = 'min-w-0';
+                meta.innerHTML = `
+                    <div class="flex items-center gap-1.5">
+                        <span class="text-[10px] font-mono font-bold ${isSelected ? 'text-amber-400' : 'text-zinc-500'}">#${num}</span>
+                        <span class="text-xs font-bold ${isSelected ? 'text-amber-300' : 'text-zinc-100'} truncate">${title}</span>
+                    </div>
+                    <div class="text-[10px] text-zinc-400 truncate">${cat}</div>
+                `;
+                left.appendChild(thumb);
+                left.appendChild(meta);
+
+                const pill = document.createElement('span');
+                if (!item.pro) {
+                    pill.textContent = 'FREE';
+                    pill.className = 'text-[9px] font-bold px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-400 shrink-0';
+                } else if (proUnlocked) {
+                    pill.textContent = state.isLifetimePro ? 'PRO ✓' : 'TRIAL';
+                    pill.className = 'text-[9px] font-extrabold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 shrink-0';
+                } else {
+                    pill.textContent = '🔒 PRO';
+                    pill.className = 'text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-400 border border-amber-500/35 shrink-0';
+                }
+
+                row.appendChild(left);
+                row.appendChild(pill);
+
+                row.addEventListener('click', () => {
+                    if (item.pro && !hasProAccess()) {
+                        setDropdownOpen(false);
+                        document.getElementById('paywallModal').classList.remove('hidden');
+                        return;
+                    }
+                    state.styleId = item.id;
+                    updateActiveVisButtonUI();
+                    setDropdownOpen(false);
+                });
+
+                container.appendChild(row);
+            });
+        }
+
+        // =========================================================================
+        // 7. SAHNE ÇİZİMİ (ARKA PLAN + PARÇACIKLAR + VISUALIZER + LOGO + YAZI + KILAVUZ)
+        // =========================================================================
+        const sparks = Array.from({ length: 60 }, () => ({
+            x: Math.random(), y: Math.random(), r: Math.random() * 2.4 + 0.9,
+            vx: (Math.random() - 0.5) * 0.018, vy: -(Math.random() * 0.04 + 0.014),
+            a: Math.random() * 0.6 + 0.25
+        }));
+
+        function renderFullFrame(targetCtx, W, H, timeSec, freq, overrideBg = null, isLivePreview = false, kickImpulse = 0) {
+            const pal = PALETTES[state.paletteKey];
+            const isVertical = H > W;
+            let _bSum = 0;
+            for (let i = 0; i < 12; i++) _bSum += freq[i] || 0;
+            const bass = shapeBandEnergy((_bSum / 12) / 255, 0.16, state.gain / 1.5, kickImpulse * 0.5);
+
+            targetCtx.save();
+            if (overrideBg && overrideBg.preCachedBitmap) {
+                targetCtx.drawImage(overrideBg.preCachedBitmap, 0, 0, W, H);
+            } else {
+                if (state.bgMode === 'gradient') {
+                    const g = targetCtx.createRadialGradient(W / 2, H / 2, W * 0.05, W / 2, H / 2, Math.max(W, H) * 0.7);
+                    g.addColorStop(0, '#181e2e');
+                    g.addColorStop(1, '#06080d');
+                    targetCtx.fillStyle = g;
+                    targetCtx.fillRect(0, 0, W, H);
+                } else {
+                    targetCtx.fillStyle = '#000000';
+                    targetCtx.fillRect(0, 0, W, H);
+                }
+
+                if (state.bgMode === 'media' && state.bgItems.length > 0) {
+                    const item = overrideBg || state.bgItems[state.activeBgIdx % state.bgItems.length];
+                    if (item) {
+                        const el = item.el;
+                        const mw = item.type === 'video' ? el.videoWidth : el.naturalWidth;
+                        const mh = item.type === 'video' ? el.videoHeight : el.naturalHeight;
+                        const ready = item.type === 'video' ? el.readyState >= 2 : el.complete;
+                        if (ready && mw && mh) {
+                            const zoom = (hasProAccess() && state.beatCutEnabled) ? (1 + bass * 0.07) : 1.02;
+                            const sc = Math.max(W / mw, H / mh) * zoom;
+                            const dw = mw * sc, dh = mh * sc;
+                            if (state.bgBlur > 0) targetCtx.filter = `blur(${state.bgBlur}px)`;
+                            targetCtx.drawImage(el, (W - dw) / 2, (H - dh) / 2, dw, dh);
+                            targetCtx.filter = 'none';
+                        }
+                    }
+                    if (state.bgDim > 0) {
+                        targetCtx.fillStyle = `rgba(0,0,0,${state.bgDim})`;
+                        targetCtx.fillRect(0, 0, W, H);
+                    }
+                }
+            }
+            targetCtx.restore();
+
+            if (state.showParticles) {
+                targetCtx.save();
+                sparks.forEach((p, idx) => {
+                    const boost = 1 + bass * 0.35 + kickImpulse * 0.4;
+                    const px = (((p.x + p.vx * timeSec * boost) % 1 + 1) % 1) * W;
+                    const py = (((p.y + p.vy * timeSec * boost) % 1 + 1) % 1) * H;
+                    targetCtx.beginPath();
+                    targetCtx.arc(px, py, p.r * (0.85 + bass * 0.65 + kickImpulse * 0.5), 0, Math.PI * 2);
+                    targetCtx.fillStyle = idx % 2 === 0 ? pal.primary : pal.secondary;
+                    targetCtx.globalAlpha = Math.min(1, p.a + bass * 0.35 + kickImpulse * 0.3);
+                    targetCtx.fill();
+                });
+                targetCtx.restore();
+            }
+
+            drawVisualizerByStyle(targetCtx, state.styleId, W * state.visX, H * state.visY, W, H, state.visScale, timeSec, freq, pal, kickImpulse);
+
+            if (hasProAccess() && state.cleanLogoCanvas) {
+                const lc = state.cleanLogoCanvas;
+                const drawW = Math.min(W, H) * (state.logoScale * 1.55);
+                const drawH = drawW / (lc.width / lc.height);
+                let dy = 0, rot = 0, sc = 1;
+                if (state.logoMotion === 'float') {
+                    dy = Math.sin(timeSec * 2.0) * 12;
+                    rot = Math.sin(timeSec * 1.4) * 0.02;
+                } else if (state.logoMotion === 'pulse') {
+                    sc = 1 + bass * 0.08;
+                }
+                targetCtx.save();
+                targetCtx.translate(W * state.logoX, H * state.logoY + dy);
+                targetCtx.rotate(rot);
+                targetCtx.scale(sc, sc);
+                targetCtx.drawImage(lc, -drawW / 2, -drawH / 2, drawW, drawH);
+                targetCtx.restore();
+            }
+
+            if (state.showText) {
+                const title = state.mainTitle.trim();
+                const sub = state.subTitle.trim();
+                if (title || sub) {
+                    const pulse = state.textPulse ? (1 + bass * 0.05) : 1;
+                    const sc = state.textScale * pulse;
+                    const tx = W * state.textX;
+                    const ty = H * state.textY;
+
+                    const titlePx = Math.round((isVertical ? 36 : 38) * sc);
+                    const subPx = Math.round((isVertical ? 20 : 21) * sc);
+                    const lineGap = titlePx * 0.68;
+
+                    targetCtx.save();
+                    targetCtx.translate(tx, ty);
+                    targetCtx.textAlign = 'center';
+                    targetCtx.textBaseline = 'middle';
+
+                    if (title) {
+                        targetCtx.font = `900 ${titlePx}px '${state.fontFamily}', sans-serif`;
+                        targetCtx.fillStyle = state.textColor || '#ffffff';
+                        if (state.textGlow) {
+                            targetCtx.shadowBlur = 18;
+                            targetCtx.shadowColor = pal.primary;
+                        }
+                        targetCtx.fillText(title, 0, sub ? -lineGap * 0.45 : 0);
+                    }
+                    if (sub) {
+                        targetCtx.font = `600 ${subPx}px '${state.fontFamily}', sans-serif`;
+                        targetCtx.fillStyle = pal.secondary;
+                        if (state.textGlow) {
+                            targetCtx.shadowBlur = 10;
+                            targetCtx.shadowColor = 'rgba(0,0,0,0.9)';
+                        }
+                        targetCtx.fillText(sub, 0, title ? lineGap * 0.65 : 0);
+                    }
+                    targetCtx.restore();
+                }
+            }
+
+            if (needsWatermark()) {
+                const pad = Math.min(W, H) * 0.024;
+                const fSize = Math.max(14, Math.round(Math.min(W, H) * 0.021));
+                targetCtx.save();
+                targetCtx.font = `700 ${fSize}px 'Inter', sans-serif`;
+                const txt = 'Made with BeatWave Studio';
+                const m = targetCtx.measureText(txt);
+                const bw = m.width + 20, bh = fSize + 12;
+                const bx = W - pad - bw, by = H - pad - bh;
+                targetCtx.fillStyle = 'rgba(8, 10, 15, 0.65)';
+                targetCtx.beginPath(); targetCtx.roundRect(bx, by, bw, bh, 8); targetCtx.fill();
+                targetCtx.fillStyle = 'rgba(255, 255, 255, 0.8)';
+                targetCtx.textAlign = 'center'; targetCtx.textBaseline = 'middle';
+                targetCtx.fillText(txt, bx + bw / 2, by + bh / 2 + 1);
+                targetCtx.restore();
+            }
+
+            if (isLivePreview && state.selectedLayer) {
+                if (state.isDragging && (state.snapX !== null || state.snapY !== null)) {
+                    targetCtx.save();
+                    targetCtx.shadowBlur = 12;
+                    targetCtx.shadowColor = '#f59e0b';
+                    if (state.snapX !== null) {
+                        const sx = W * state.snapX;
+                        targetCtx.strokeStyle = Math.abs(state.snapX - 0.50) < 0.01 ? '#f59e0b' : '#22d3ee';
+                        targetCtx.lineWidth = 2.5;
+                        targetCtx.setLineDash(Math.abs(state.snapX - 0.50) < 0.01 ? [] : [10, 8]);
+                        targetCtx.beginPath(); targetCtx.moveTo(sx, 0); targetCtx.lineTo(sx, H); targetCtx.stroke();
+                    }
+                    if (state.snapY !== null) {
+                        const sy = H * state.snapY;
+                        targetCtx.strokeStyle = Math.abs(state.snapY - 0.50) < 0.01 ? '#f59e0b' : '#22d3ee';
+                        targetCtx.lineWidth = 2.5;
+                        targetCtx.setLineDash(Math.abs(state.snapY - 0.50) < 0.01 ? [] : [10, 8]);
+                        targetCtx.beginPath(); targetCtx.moveTo(0, sy); targetCtx.lineTo(W, sy); targetCtx.stroke();
+                    }
+                    targetCtx.restore();
+                }
+
+                const box = getLayerHitBox(state.selectedLayer);
+                if (box) {
+                    const bx = (box.cx - box.halfW) * W;
+                    const by = (box.cy - box.halfH) * H;
+                    const bw = box.halfW * 2 * W;
+                    const bh = box.halfH * 2 * H;
+
+                    targetCtx.save();
+                    targetCtx.strokeStyle = '#f59e0b';
+                    targetCtx.lineWidth = 2.5;
+                    targetCtx.setLineDash([10, 7]);
+                    targetCtx.strokeRect(bx, by, bw, bh);
+
+                    targetCtx.setLineDash([]);
+                    targetCtx.fillStyle = '#f59e0b';
+                    [[bx, by], [bx + bw, by], [bx, by + bh], [bx + bw, by + bh]].forEach(([px, py]) => {
+                        targetCtx.beginPath(); targetCtx.arc(px, py, 6, 0, Math.PI * 2); targetCtx.fill();
+                    });
+                    targetCtx.restore();
+                }
+            }
+        }
+
+        // =========================================================================
+        // 8. PİKSEL BAZLI LOGO ARKA PLAN SİLİCİ
+        // =========================================================================
+        function runLogoChromaKey() {
+            if (!state.rawLogoImg) return;
+            const img = state.rawLogoImg;
+            const w = img.naturalWidth, h = img.naturalHeight;
+            const off = document.createElement('canvas');
+            off.width = w; off.height = h;
+            const oCtx = off.getContext('2d', { willReadFrequently: true });
+            oCtx.drawImage(img, 0, 0, w, h);
+
+            if (!state.autoChroma) {
+                state.cleanLogoCanvas = off;
+                drawMiniLogoPreview(off);
+                return;
+            }
+
+            const imgData = oCtx.getImageData(0, 0, w, h);
+            const d = imgData.data;
+            const m = Math.min(5, Math.floor(Math.min(w, h) * 0.04));
+            const corners = [[m, m], [w - 1 - m, m], [m, h - 1 - m], [w - 1 - m, h - 1 - m]];
+            let rSum = 0, gSum = 0, bSum = 0, cnt = 0;
+            for (const [cx, cy] of corners) {
+                const idx = (cy * w + cx) * 4;
+                if (d[idx + 3] > 10) { rSum += d[idx]; gSum += d[idx + 1]; bSum += d[idx + 2]; cnt++; }
+            }
+            const bgR = cnt ? Math.round(rSum / cnt) : 25;
+            const bgG = cnt ? Math.round(gSum / cnt) : 30;
+            const bgB = cnt ? Math.round(bSum / cnt) : 38;
+
+            const tol = state.chromaTolerance;
+            const feather = state.chromaFeather;
+            for (let i = 0; i < d.length; i += 4) {
+                if (d[i + 3] === 0) continue;
+                const dist = Math.hypot(d[i] - bgR, d[i + 1] - bgG, d[i + 2] - bgB);
+                if (dist <= tol) d[i + 3] = 0;
+                else if (dist < tol + feather && feather > 0) {
+                    const f = (dist - tol) / feather;
+                    d[i + 3] = Math.round(d[i + 3] * (f * f * (3 - 2 * f)));
+                }
+            }
+            oCtx.putImageData(imgData, 0, 0);
+            state.cleanLogoCanvas = off;
+            drawMiniLogoPreview(off);
+        }
+
+        function drawMiniLogoPreview(srcCanvas) {
+            const mini = document.getElementById('logoPreviewMini');
+            const mCtx = mini.getContext('2d');
+            mCtx.clearRect(0, 0, mini.width, mini.height);
+            if (!srcCanvas) return;
+            const sc = Math.min(mini.width / srcCanvas.width, mini.height / srcCanvas.height) * 0.9;
+            const dw = srcCanvas.width * sc, dh = srcCanvas.height * sc;
+            mCtx.drawImage(srcCanvas, (mini.width - dw) / 2, (mini.height - dh) / 2, dw, dh);
+        }
+
+        // =========================================================================
+        // 9. WEB AUDIO ANALİZİ & DEMO RİTİM SENTEZLEYİCİ
+        // =========================================================================
+        const audioEl = document.getElementById('audioPlayer');
+        let audioCtx = null, analyser = null, sourceNode = null, liveFreqData = null;
+        const smoothedFreq = new Float32Array(256);
+        let demoBeatTimer = null;
+
+        function ensureAudioGraph() {
+            if (!audioCtx) {
+                const AC = window.AudioContext || window.webkitAudioContext;
+                audioCtx = new AC();
+                analyser = audioCtx.createAnalyser();
+                analyser.fftSize = 512;
+                analyser.smoothingTimeConstant = 0.52;
+                liveFreqData = new Uint8Array(analyser.frequencyBinCount);
+                sourceNode = audioCtx.createMediaElementSource(audioEl);
+                sourceNode.connect(analyser);
+                analyser.connect(audioCtx.destination);
+            }
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+        }
+
+        function toggleDemoBeat() {
+            ensureAudioGraph();
+            const lbl = document.getElementById('demoBeatLabel');
+            if (state.isDemoBeatPlaying) {
+                clearInterval(demoBeatTimer);
+                state.isDemoBeatPlaying = false;
+                lbl.textContent = LANG_DICT[state.lang].demoBeatPlay;
+                updatePlayIcons(false);
+                return;
+            }
+            if (!audioEl.paused) audioEl.pause();
+            state.isDemoBeatPlaying = true;
+            lbl.textContent = LANG_DICT[state.lang].demoBeatStop;
+            updatePlayIcons(true);
+
+            let step = 0;
+            const kicks = [0, 2, 4, 6];
+            const scaleNotes = [293.66, 311.13, 369.99, 392.00, 440.00, 466.16, 440.00, 392.00, 369.99];
+
+            const tick = () => {
+                if (!state.isDemoBeatPlaying) return;
+                const now = audioCtx.currentTime;
+                const pos = step % 9;
+                if (kicks.includes(pos)) {
+                    const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(pos === 6 ? 155 : 132, now);
+                    osc.frequency.exponentialRampToValueAtTime(36, now + 0.17);
+                    g.gain.setValueAtTime(pos === 0 || pos === 6 ? 0.95 : 0.72, now);
+                    g.gain.exponentialRampToValueAtTime(0.001, now + 0.21);
+                    osc.connect(g); g.connect(analyser);
+                    osc.start(now); osc.stop(now + 0.22);
+                }
+                const mel = audioCtx.createOscillator(), mg = audioCtx.createGain();
+                mel.type = 'triangle';
+                mel.frequency.setValueAtTime(scaleNotes[pos], now);
+                mg.gain.setValueAtTime(0.24, now);
+                mg.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+                mel.connect(mg); mg.connect(analyser);
+                mel.start(now); mel.stop(now + 0.19);
+                step++;
+            };
+            tick();
+            demoBeatTimer = setInterval(tick, 185);
+        }
+
+        // =========================================================================
+        // 10. CANLI RENDER DÖNGÜSÜ & HIZLI MP4 EXPORT
+        // =========================================================================
+        let pingPongDir = 1, prevFrameTime = performance.now();
+
+        function animationLoop(nowMs) {
+            requestAnimationFrame(animationLoop);
+            const dt = Math.min(0.1, (nowMs - prevFrameTime) / 1000);
+            prevFrameTime = nowMs;
+            if (state.isRendering) return;
+
+            const timeSec = audioEl.src && !audioEl.paused ? audioEl.currentTime : nowMs / 1000;
+            let rawBass = 0;
+
+            if (analyser && liveFreqData) {
+                analyser.getByteFrequencyData(liveFreqData);
+                for (let i = 0; i < 256; i++) {
+                    const target = liveFreqData[i];
+                    const coeff = target > smoothedFreq[i] ? 0.68 : 0.38;
+                    smoothedFreq[i] += (target - smoothedFreq[i]) * coeff;
+                }
+                for (let i = 0; i < 12; i++) rawBass += smoothedFreq[i];
+                rawBass = (rawBass / 12) / 255;
+            } else {
+                for (let i = 0; i < 256; i++) {
+                    smoothedFreq[i] = Math.max(8, Math.sin(i * 0.16 + timeSec * 4.2) * 18 + 22);
+                }
+                rawBass = 0.12;
+            }
+
+            state.bassMovingAvg += (rawBass - state.bassMovingAvg) * 0.08;
+            const bassDelta = Math.max(0, rawBass - state.bassMovingAvg * 1.12);
+            if (bassDelta > 0.04) {
+                state.kickImpulse = Math.min(1.4, Math.max(state.kickImpulse, bassDelta * 3.8));
+            } else {
+                state.kickImpulse = Math.max(0, state.kickImpulse - dt * 4.8);
+            }
+
+            const bassAvg = shapeBandEnergy(rawBass, 0.16, state.gain / 1.5, state.kickImpulse * 0.5);
+
+            if (state.bgMode === 'media' && state.bgItems.length > 0) {
+                const bg = state.bgItems[state.activeBgIdx % state.bgItems.length];
+                if (bg && bg.type === 'video' && bg.el.duration) {
+                    const v = bg.el;
+                    if (hasProAccess() && state.bgLoop === 'pingpong') {
+                        if (!v.paused) v.pause();
+                        let nt = v.currentTime + dt * pingPongDir;
+                        if (nt >= v.duration - 0.05) { nt = v.duration - 0.05; pingPongDir = -1; }
+                        else if (nt <= 0.02) { nt = 0.02; pingPongDir = 1; }
+                        v.currentTime = nt;
+                    } else if (v.paused) {
+                        v.play().catch(() => {});
+                    }
+                }
+                if (hasProAccess() && state.beatCutEnabled && bassAvg > 0.65 && (nowMs - state.lastCutMs) > 950) {
+                    state.lastCutMs = nowMs;
+                    if (state.bgItems.length > 1) state.activeBgIdx = (state.activeBgIdx + 1) % state.bgItems.length;
+                    const next = state.bgItems[state.activeBgIdx];
+                    if (next && next.type === 'video' && next.el.duration > 1) {
+                        next.el.currentTime = Math.random() * (next.el.duration * 0.75);
+                    }
+                }
+            }
+
+            renderFullFrame(ctx, canvas.width, canvas.height, timeSec, smoothedFreq, null, true, state.kickImpulse);
+        }
+
+        class OfflineFFT {
+            constructor(size) {
+                this.size = size;
+                this.cos = new Float32Array(size / 2);
+                this.sin = new Float32Array(size / 2);
+                for (let i = 0; i < size / 2; i++) {
+                    this.cos[i] = Math.cos((2 * Math.PI * i) / size);
+                    this.sin[i] = Math.sin((2 * Math.PI * i) / size);
+                }
+                this.rev = new Uint32Array(size);
+                const bits = Math.log2(size);
+                for (let i = 0; i < size; i++) {
+                    let r = 0;
+                    for (let j = 0; j < bits; j++) r = (r << 1) | ((i >>> j) & 1);
+                    this.rev[i] = r;
+                }
+                this.win = new Float32Array(size);
+                for (let i = 0; i < size; i++) this.win[i] = 0.5 * (1 - Math.cos((2 * Math.PI * i) / (size - 1)));
+            }
+            analyze(samples, offset, out) {
+                const n = this.size, re = new Float32Array(n), im = new Float32Array(n);
+                for (let i = 0; i < n; i++) {
+                    const s = offset + i < samples.length ? samples[offset + i] : 0;
+                    re[this.rev[i]] = s * this.win[i];
+                }
+                for (let len = 2; len <= n; len <<= 1) {
+                    const half = len >> 1, step = n / len;
+                    for (let i = 0; i < n; i += len) {
+                        for (let j = 0; j < half; j++) {
+                            const k = j * step, c = this.cos[k], s = this.sin[k];
+                            const tr = re[i + j + half] * c + im[i + j + half] * s;
+                            const ti = im[i + j + half] * c - re[i + j + half] * s;
+                            re[i + j + half] = re[i + j] - tr; im[i + j + half] = im[i + j] - ti;
+                            re[i + j] += tr; im[i + j] += ti;
+                        }
+                    }
+                }
+                for (let i = 0; i < out.length; i++) {
+                    const mag = Math.sqrt(re[i] * re[i] + im[i] * im[i]) / (n * 0.25);
+                    const db = 20 * Math.log10(Math.max(mag, 1e-6));
+                    out[i] = Math.max(0, Math.min(255, ((db + 75) / 75) * 255));
+                }
+            }
+        }
+
+        function seekVideoSafely(v, t) {
+            return new Promise(res => {
+                if (!v || !v.duration || isNaN(v.duration)) return res();
+                const ct = Math.max(0, Math.min(v.duration - 0.03, t));
+                if (Math.abs(v.currentTime - ct) < 0.015 && v.readyState >= 2) return res();
+                let done = false;
+                const finish = () => { if (!done) { done = true; v.removeEventListener('seeked', finish); res(); } };
+                v.addEventListener('seeked', finish, { once: true });
+                v.currentTime = ct;
+                setTimeout(finish, 180);
+            });
+        }
+
+        async function buildPreCachedBackgrounds(outW, outH, stageTxt, pctTxt, barFill) {
+            if (state.bgMode !== 'media' || state.bgItems.length === 0) return [];
+
+            const caches = [];
+            const workCanvas = document.createElement('canvas');
+            workCanvas.width = outW;
+            workCanvas.height = outH;
+            const wCtx = workCanvas.getContext('2d');
+
+            const paintPreBlurredFrame = async (el, isVideo) => {
+                const mw = isVideo ? el.videoWidth : el.naturalWidth;
+                const mh = isVideo ? el.videoHeight : el.naturalHeight;
+                wCtx.fillStyle = '#000000';
+                wCtx.fillRect(0, 0, outW, outH);
+                if (mw && mh) {
+                    const sc = Math.max(outW / mw, outH / mh) * 1.03;
+                    const dw = mw * sc, dh = mh * sc;
+                    if (state.bgBlur > 0) wCtx.filter = `blur(${state.bgBlur}px)`;
+                    wCtx.drawImage(el, (outW - dw) / 2, (outH - dh) / 2, dw, dh);
+                    wCtx.filter = 'none';
+                }
+                if (state.bgDim > 0) {
+                    wCtx.fillStyle = `rgba(0,0,0,${state.bgDim})`;
+                    wCtx.fillRect(0, 0, outW, outH);
+                }
+                if (typeof createImageBitmap === 'function') {
+                    return await createImageBitmap(workCanvas);
+                }
+                const snap = document.createElement('canvas');
+                snap.width = outW; snap.height = outH;
+                snap.getContext('2d').drawImage(workCanvas, 0, 0);
+                return snap;
+            };
+
+            stageTxt.textContent = state.lang === 'tr' ? 'Sahne önbelleğe alınıyor...' : 'Caching background scenes...';
+
+            for (let idx = 0; idx < state.bgItems.length; idx++) {
+                if (state.abortRender) throw new Error('ABORTED');
+                const item = state.bgItems[idx];
+
+                if (item.type === 'image') {
+                    const bmp = await paintPreBlurredFrame(item.el, false);
+                    caches.push({ type: 'image', frames: [bmp], sampleFps: 1, duration: 1 });
+                } else if (item.type === 'video' && item.el.duration) {
+                    const sampleFps = 16;
+                    const maxCacheSec = Math.min(item.el.duration, 18);
+                    const frameCount = Math.max(1, Math.floor(maxCacheSec * sampleFps));
+                    const frames = [];
+
+                    for (let f = 0; f < frameCount; f++) {
+                        if (state.abortRender) throw new Error('ABORTED');
+                        await seekVideoSafely(item.el, f / sampleFps);
+                        frames.push(await paintPreBlurredFrame(item.el, true));
+                        if (f % 10 === 0) {
+                            const cachePct = Math.round(((idx + f / frameCount) / state.bgItems.length) * 15);
+                            pctTxt.textContent = `${cachePct}%`;
+                            barFill.style.width = `${cachePct}%`;
+                            await new Promise(r => setTimeout(r, 0));
+                        }
+                    }
+                    caches.push({ type: 'video', frames, sampleFps, duration: maxCacheSec });
+                }
+            }
+            return caches;
+        }
+
+        async function exportMp4Video() {
+            if (!state.audioFile) {
+                showToast(state.lang === 'tr' ? 'Lütfen önce bir şarkı yükleyin!' : 'Please upload an audio file first!', '⚠️');
+                return;
+            }
+            if (typeof VideoEncoder === 'undefined' || typeof AudioEncoder === 'undefined' || !Mp4MuxerLib) {
+                showToast('WebCodecs MP4 desteklenmiyor.', '⚠️');
+                return;
+            }
+
+            if (!audioEl.paused) audioEl.pause();
+            if (state.isDemoBeatPlaying) toggleDemoBeat();
+            state.bgItems.forEach(it => { if (it.type === 'video' && !it.el.paused) it.el.pause(); });
+
+            state.isRendering = true;
+            state.abortRender = false;
+            const progPanel = document.getElementById('renderProgressPanel');
+            const stageTxt = document.getElementById('renderStageText');
+            const pctTxt = document.getElementById('renderPctText');
+            const barFill = document.getElementById('renderBarFill');
+            const speedTxt = document.getElementById('renderSpeedText');
+            const exportBtn = document.getElementById('exportMp4Btn');
+
+            progPanel.classList.remove('hidden');
+            exportBtn.disabled = true;
+            exportBtn.classList.add('opacity-50');
+            speedTxt.textContent = 'Hız: -- FPS';
+
+            let cachedMediaList = [];
+
+            try {
+                const dims = getOutputDims();
+
+                cachedMediaList = await buildPreCachedBackgrounds(dims.w, dims.h, stageTxt, pctTxt, barFill);
+
+                stageTxt.textContent = state.lang === 'tr' ? 'Ses çözümleniyor...' : 'Decoding audio...';
+                const ab = await state.audioFile.arrayBuffer();
+                const oCtx = new (window.AudioContext || window.webkitAudioContext)();
+                const audioBuf = await oCtx.decodeAudioData(ab);
+
+                const dur = audioBuf.duration, sr = audioBuf.sampleRate;
+                const chCount = Math.min(2, audioBuf.numberOfChannels);
+                const totalFrames = Math.ceil(dur * dims.fps);
+
+                const mono = new Float32Array(audioBuf.length);
+                const c0 = audioBuf.getChannelData(0);
+                const c1 = chCount > 1 ? audioBuf.getChannelData(1) : c0;
+                for (let i = 0; i < audioBuf.length; i++) mono[i] = (c0[i] + c1[i]) * 0.5;
+
+                const { Muxer, ArrayBufferTarget } = Mp4MuxerLib;
+                const muxer = new Muxer({
+                    target: new ArrayBufferTarget(),
+                    video: { codec: 'avc', width: dims.w, height: dims.h },
+                    audio: { codec: 'aac', numberOfChannels: chCount, sampleRate: sr },
+                    fastStart: 'in-memory'
+                });
+
+                const vEnc = new VideoEncoder({ output: (c, m) => muxer.addVideoChunk(c, m), error: console.error });
+                vEnc.configure({
+                    codec: dims.w >= 1080 ? 'avc1.4d002a' : 'avc1.42001f',
+                    width: dims.w,
+                    height: dims.h,
+                    bitrate: dims.w >= 1080 ? 3_500_000 : 1_500_000,
+                    framerate: dims.fps,
+                    hardwareAcceleration: 'no-preference'
+                });
+
+                const aEnc = new AudioEncoder({ output: (c, m) => muxer.addAudioChunk(c, m), error: console.error });
+                aEnc.configure({ codec: 'mp4a.40.2', numberOfChannels: chCount, sampleRate: sr, bitrate: 160_000 });
+
+                for (let off = 0; off < audioBuf.length; off += sr) {
+                    const len = Math.min(sr, audioBuf.length - off);
+                    const planar = new Float32Array(len * chCount);
+                    for (let c = 0; c < chCount; c++) planar.set(audioBuf.getChannelData(c).subarray(off, off + len), c * len);
+                    const ad = new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: len, numberOfChannels: chCount, timestamp: Math.round((off / sr) * 1e6), data: planar });
+                    aEnc.encode(ad); ad.close();
+                }
+
+                const offCanvas = document.createElement('canvas');
+                offCanvas.width = dims.w; offCanvas.height = dims.h;
+                const offCtx = offCanvas.getContext('2d', { alpha: false });
+
+                const fft = new OfflineFFT(1024);
+                const rawBins = new Float32Array(256), smoothBins = new Float32Array(256);
+                let clipIdx = 0, clipStartSec = 0, clipOffsetSec = 0, lastCutSec = -5;
+                let offlineBassAvg = 0.22, offlineKickImpulse = 0;
+                const dtFrame = 1 / dims.fps;
+                const encodeStartMs = performance.now();
+
+                stageTxt.textContent = state.lang === 'tr' ? 'Hızlı MP4 kodlanıyor...' : 'Fast encoding MP4...';
+
+                for (let f = 0; f < totalFrames; f++) {
+                    if (state.abortRender) throw new Error('ABORTED');
+                    const tSec = f / dims.fps;
+                    fft.analyze(mono, Math.floor(tSec * sr), rawBins);
+                    let rawBassSum = 0;
+                    for (let b = 0; b < 256; b++) {
+                        const target = rawBins[b];
+                        const coeff = target > smoothBins[b] ? 0.68 : 0.38;
+                        smoothBins[b] += (target - smoothBins[b]) * coeff;
+                        if (b < 12) rawBassSum += smoothBins[b];
+                    }
+                    const rawBassNorm = (rawBassSum / 12) / 255;
+                    offlineBassAvg += (rawBassNorm - offlineBassAvg) * 0.08;
+                    const offDelta = Math.max(0, rawBassNorm - offlineBassAvg * 1.12);
+                    if (offDelta > 0.04) {
+                        offlineKickImpulse = Math.min(1.4, Math.max(offlineKickImpulse, offDelta * 3.8));
+                    } else {
+                        offlineKickImpulse = Math.max(0, offlineKickImpulse - dtFrame * 4.8);
+                    }
+                    const bassNorm = shapeBandEnergy(rawBassNorm, 0.16, state.gain / 1.5, offlineKickImpulse * 0.5);
+
+                    let curBgOverride = null;
+                    if (state.bgMode === 'media' && cachedMediaList.length > 0) {
+                        if (hasProAccess() && state.beatCutEnabled && bassNorm > 0.65 && (tSec - lastCutSec) >= 1.0) {
+                            lastCutSec = tSec;
+                            if (cachedMediaList.length > 1) clipIdx = (clipIdx + 1) % cachedMediaList.length;
+                            clipStartSec = tSec;
+                            const nxtCache = cachedMediaList[clipIdx];
+                            clipOffsetSec = (nxtCache && nxtCache.type === 'video' && nxtCache.duration > 1)
+                                ? ((f * 1.618) % 1) * (nxtCache.duration * 0.75)
+                                : 0;
+                        }
+                        const activeCache = cachedMediaList[clipIdx % cachedMediaList.length];
+                        if (activeCache && activeCache.frames.length > 0) {
+                            if (activeCache.type === 'image') {
+                                curBgOverride = { preCachedBitmap: activeCache.frames[0] };
+                            } else {
+                                const elapsed = (tSec - clipStartSec) + clipOffsetSec;
+                                const safeMax = Math.max(0.05, activeCache.duration);
+                                let vt = ((elapsed % safeMax) + safeMax) % safeMax;
+                                if (hasProAccess() && state.bgLoop === 'pingpong') {
+                                    const cyc = safeMax * 2, pos = ((elapsed % cyc) + cyc) % cyc;
+                                    vt = pos <= safeMax ? pos : cyc - pos;
+                                }
+                                const frameIdx = Math.min(activeCache.frames.length - 1, Math.floor(vt * activeCache.sampleFps));
+                                curBgOverride = { preCachedBitmap: activeCache.frames[frameIdx] };
+                            }
+                        }
+                    }
+
+                    renderFullFrame(offCtx, dims.w, dims.h, tSec, smoothBins, curBgOverride, false, offlineKickImpulse);
+
+                    const vf = new VideoFrame(offCanvas, { timestamp: Math.round((f * 1e6) / dims.fps), duration: Math.round(1e6 / dims.fps) });
+                    vEnc.encode(vf, { keyFrame: f % (dims.fps * 2) === 0 });
+                   vf.close();
+
+                    while (vEnc.encodeQueueSize > 3) {
+                        await new Promise(r => setTimeout(r, 4));
+                    }
+
+                    if (f % 20 === 0) {
+                        const baseOffset = cachedMediaList.length > 0 ? 15 : 0;
+                        const pct = Math.min(99, baseOffset + Math.round((f / totalFrames) * (100 - baseOffset)));
+                        pctTxt.textContent = `${pct}%`;
+                        barFill.style.width = `${pct}%`;
+
+                        const elapsedRenderSec = Math.max(0.1, (performance.now() - encodeStartMs) / 1000);
+                        const curFps = Math.round((f + 1) / elapsedRenderSec);
+                        const remSec = Math.max(0, Math.ceil((totalFrames - f) / Math.max(1, curFps)));
+                        speedTxt.textContent = `${curFps} FPS • ${state.lang === 'tr' ? `Kalan: ${remSec} sn` : `ETA: ${remSec}s`}`;
+                        await new Promise(r => setTimeout(r, 0));
+                    }
+                }
+
+                await vEnc.flush(); await aEnc.flush(); muxer.finalize();
+                pctTxt.textContent = '100%';
+                barFill.style.width = '100%';
+
+                const { buffer } = muxer.target;
+                const blob = new Blob([buffer], { type: 'video/mp4' });
+                const fileName = `${state.audioBaseName || 'beatwave_video'}.mp4`;
+                state.exportedFile = new File([blob], fileName, { type: 'video/mp4' });
+                if (state.exportedUrl) URL.revokeObjectURL(state.exportedUrl);
+                state.exportedUrl = URL.createObjectURL(blob);
+
+                const sizeEl = document.getElementById('exportedSizeText');
+                if (sizeEl) sizeEl.textContent = `${(blob.size / (1024 * 1024)).toFixed(2)} MB`;
+                document.getElementById('downloadReadyPanel').classList.remove('hidden');
+
+                try {
+                    await saveOrShareVideo(state.exportedFile, fileName);
+                } catch (err) {
+                    showToast('Kaydetme hatası: ' + (err.message || err), '⚠️');
+                }
+            } finally {
+                cachedMediaList.forEach(c => c.frames.forEach(bmp => { if (bmp && typeof bmp.close === 'function') bmp.close(); }));
+                state.isRendering = false;
+                exportBtn.disabled = false;
+                exportBtn.classList.remove('opacity-50');
+                setTimeout(() => progPanel.classList.add('hidden'), 1500);
+            }
+        }
+
+        function syncPlanUI() {
+            const proUnlocked = hasProAccess();
+            const badge = document.getElementById('planHeaderBadge');
+            const wmBadge = document.getElementById('wmStatusBadge');
+            const banner = document.getElementById('admobBannerBar');
+            const logoBox = document.getElementById('logoToolsBox');
+            const trialBadge = document.getElementById('trialBadgeStatus');
+            const claimBtn = document.getElementById('claimTrialBtn');
+
+            if (badge) {
+                badge.textContent = state.isLifetimePro ? 'PRO ∞' : (state.isTrialActive ? 'TRIAL' : 'FREE');
+                badge.className = state.isLifetimePro
+                    ? 'text-[9px] font-black px-1.5 py-0.5 rounded bg-amber-500 text-zinc-950'
+                    : (state.isTrialActive
+                        ? 'text-[9px] font-black px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300'
+                        : 'text-[9px] font-black px-1.5 py-0.5 rounded bg-zinc-800 text-zinc-300');
+            }
+            if (wmBadge) {
+                wmBadge.textContent = needsWatermark() ? 'Filigranlı (FREE)' : 'Filigransız (PRO)';
+            }
+            if (banner) {
+                banner.classList.toggle('hidden', state.isLifetimePro);
+            }
+            if (logoBox) {
+                logoBox.classList.toggle('opacity-50', !proUnlocked);
+            }
+            if (trialBadge && claimBtn) {
+                if (state.isLifetimePro) {
+                    trialBadge.textContent = 'PRO Aktif';
+                    claimBtn.disabled = true;
+                } else if (state.isTrialActive) {
+                    trialBadge.textContent = 'Aktif';
+                    claimBtn.disabled = true;
+                } else if (canClaimTrial()) {
+                    trialBadge.textContent = 'Hazır';
+                    claimBtn.disabled = false;
+                } else {
+                    trialBadge.textContent = `${remainingTrialDays()}g kaldı`;
+                    claimBtn.disabled = true;
+                }
+            }
+
+            updateActiveVisButtonUI();
+            syncCanvasResolution();
+        }
+
+        function setLanguage(lang) {
+            state.lang = lang;
+            document.getElementById('langToggleBtn').textContent = `🌐 ${lang.toUpperCase()}`;
+            const d = LANG_DICT[lang];
+            document.querySelectorAll('[data-i18n]').forEach(el => {
+                if (d[el.dataset.i18n]) el.textContent = d[el.dataset.i18n];
+            });
+            updateSelectionHud();
+            syncPlanUI();
+        }
+
+        document.getElementById('langToggleBtn').addEventListener('click', () => setLanguage(state.lang === 'tr' ? 'en' : 'tr'));
+        document.getElementById('magnetToggleBtn').addEventListener('click', () => {
+            state.magnetEnabled = !state.magnetEnabled;
+            document.getElementById('magnetToggleBtn').classList.toggle('opacity-45', !state.magnetEnabled);
+        });
+
+        document.querySelectorAll('.ratio-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                state.aspectRatio = btn.dataset.ratio;
+                document.querySelectorAll('.ratio-btn').forEach(b => {
+                    const active = b.dataset.ratio === state.aspectRatio;
+                    b.classList.toggle('bg-amber-500', active);
+                    b.classList.toggle('text-zinc-950', active);
+                    b.classList.toggle('text-zinc-400', !active);
+                });
+                syncCanvasResolution();
+            });
+        });
+
+        document.getElementById('visDropdownBtn').addEventListener('click', () => {
+            const isHidden = document.getElementById('visDropdownPanel').classList.contains('hidden');
+            setDropdownOpen(isHidden);
+        });
+        document.getElementById('closeVisDropdownBtn').addEventListener('click', () => setDropdownOpen(false));
+        document.getElementById('visSearchBox').addEventListener('input', e => {
+            state.visSearch = e.target.value;
+            renderVisDropdownList();
+        });
+        document.querySelectorAll('.vis-filter-tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.vis-filter-tab').forEach(t => {
+                    t.classList.remove('bg-amber-500', 'text-zinc-950', 'font-extrabold');
+                    t.classList.add('bg-[#080a0f]', 'text-zinc-300');
+                });
+                tab.classList.remove('bg-[#080a0f]', 'text-zinc-300');
+                tab.classList.add('bg-amber-500', 'text-zinc-950', 'font-extrabold');
+                state.visFilter = tab.dataset.filter;
+                renderVisDropdownList();
+            });
+        });
+
+        document.querySelectorAll('.pal-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                document.querySelectorAll('.pal-btn').forEach(b => {
+                    b.classList.remove('border-amber-500', 'bg-[#1a2130]', 'text-white', 'font-bold');
+                    b.classList.add('border-zinc-800', 'bg-[#080a0f]', 'text-zinc-300');
+                });
+                btn.classList.remove('border-zinc-800', 'bg-[#080a0f]', 'text-zinc-300');
+                btn.classList.add('border-amber-500', 'bg-[#1a2130]', 'text-white', 'font-bold');
+                state.paletteKey = btn.dataset.pal;
+                updateActiveVisButtonUI();
+                if (!document.getElementById('visDropdownPanel').classList.contains('hidden')) renderVisDropdownList();
+            });
+        });
+
+        document.getElementById('gainSlider').addEventListener('input', e => {
+            const pct = Number(e.target.value);
+            state.gain = pct / 100;
+            document.getElementById('gainDisplay').textContent = `${pct}%`;
+        });
+        document.getElementById('particlesCheck').addEventListener('change', e => state.showParticles = e.target.checked);
+
+        document.getElementById('centerVisBtn').addEventListener('click', () => { state.visX = 0.50; state.visY = 0.45; state.visScale = 1.0; });
+        document.getElementById('centerTextBtn').addEventListener('click', () => { state.textX = 0.50; state.textY = 0.86; state.textScale = 1.0; });
+        document.getElementById('centerLogoBtn').addEventListener('click', () => { state.logoX = 0.50; state.logoY = 0.45; state.logoScale = 0.34; });
+
+        document.getElementById('showTextCheck').addEventListener('change', e => state.showText = e.target.checked);
+        document.getElementById('mainTitleInput').addEventListener('input', e => {
+            state.mainTitle = e.target.value;
+            state.showText = true;
+            document.getElementById('showTextCheck').checked = true;
+        });
+        document.getElementById('subTitleInput').addEventListener('input', e => {
+            state.subTitle = e.target.value;
+            state.showText = true;
+            document.getElementById('showTextCheck').checked = true;
+        });
+        document.getElementById('fontSelect').addEventListener('change', e => state.fontFamily = e.target.value);
+        document.getElementById('textColorInput').addEventListener('input', e => state.textColor = e.target.value);
+        document.getElementById('textGlowCheck').addEventListener('change', e => state.textGlow = e.target.checked);
+        document.getElementById('textBassPulseCheck').addEventListener('change', e => state.textPulse = e.target.checked);
+
+        document.getElementById('uploadLogoTriggerBtn').addEventListener('click', () => {
+            if (!hasProAccess()) return document.getElementById('paywallModal').classList.remove('hidden');
+            document.getElementById('logoFileInput').click();
+        });
+        document.getElementById('logoFileInput').addEventListener('change', e => {
+            const f = e.target.files[0];
+            if (!f) return;
+            const img = new Image();
+            img.onload = () => {
+                state.rawLogoImg = img;
+                document.getElementById('logoFileLabel').textContent = f.name;
+                document.getElementById('removeLogoBtn').classList.remove('hidden');
+                runLogoChromaKey();
+            };
+            img.src = URL.createObjectURL(f);
+        });
+        document.getElementById('removeLogoBtn').addEventListener('click', () => {
+            state.rawLogoImg = null; state.cleanLogoCanvas = null;
+            document.getElementById('logoFileLabel').textContent = LANG_DICT[state.lang].btnUploadLogo;
+            document.getElementById('removeLogoBtn').classList.add('hidden');
+            drawMiniLogoPreview(null);
+        });
+        document.getElementById('autoChromaCheck').addEventListener('change', e => { state.autoChroma = e.target.checked; runLogoChromaKey(); });
+        document.getElementById('chromaTolSlider').addEventListener('input', e => {
+            state.chromaTolerance = Number(e.target.value);
+            document.getElementById('chromaTolVal').textContent = state.chromaTolerance;
+            runLogoChromaKey();
+        });
+        document.getElementById('chromaFeatherSlider').addEventListener('input', e => {
+            state.chromaFeather = Number(e.target.value);
+            document.getElementById('chromaFeatherVal').textContent = state.chromaFeather;
+            runLogoChromaKey();
+        });
+        document.querySelectorAll('.logo-motion-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (!hasProAccess()) return document.getElementById('paywallModal').classList.remove('hidden');
+                document.querySelectorAll('.logo-motion-btn').forEach(b => {
+                    b.classList.remove('border-amber-500', 'bg-amber-500/15', 'text-white', 'font-bold');
+                    b.classList.add('border-zinc-800', 'bg-[#080a0f]', 'text-zinc-400');
+                });
+                btn.classList.add('border-amber-500', 'bg-amber-500/15', 'text-white', 'font-bold');
+                state.logoMotion = btn.dataset.motion;
+            });
+        });
+
+        document.getElementById('bgModeSelect').addEventListener('change', e => {
+            state.bgMode = e.target.value;
+            document.getElementById('mediaBgPanel').classList.toggle('hidden', state.bgMode !== 'media');
+            document.getElementById('bgStatusBadge').textContent = state.bgMode === 'black' ? 'Saf Siyah' : (state.bgMode === 'gradient' ? 'Gradyan' : `${state.bgItems.length} Medya`);
+        });
+        document.getElementById('bgFilesInput').addEventListener('change', e => {
+            const files = Array.from(e.target.files || []);
+            if (!files.length) return;
+            state.bgItems.forEach(it => { if (it.url) URL.revokeObjectURL(it.url); });
+            state.bgItems = []; state.activeBgIdx = 0;
+            files.forEach(f => {
+                const url = URL.createObjectURL(f);
+                if (f.type.startsWith('video/')) {
+                    const v = document.createElement('video');
+                    v.src = url; v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
+                    v.addEventListener('loadedmetadata', () => v.play().catch(() => {}));
+                    state.bgItems.push({ type: 'video', el: v, url });
+                } else {
+                    const img = new Image(); img.src = url;
+                    state.bgItems.push({ type: 'image', el: img, url });
+                }
+            });
+            document.getElementById('bgStatusBadge').textContent = `${state.bgItems.length} Medya`;
+            document.getElementById('bgClipsBar').classList.remove('hidden');
+            document.getElementById('bgClipsCountText').textContent = `${state.bgItems.length} medya yüklendi`;
+        });
+        document.getElementById('nextClipManualBtn').addEventListener('click', () => {
+            if (state.bgItems.length > 1) state.activeBgIdx = (state.activeBgIdx + 1) % state.bgItems.length;
+            const cur = state.bgItems[state.activeBgIdx];
+            if (cur && cur.type === 'video' && cur.el.duration > 1) cur.el.currentTime = Math.random() * (cur.el.duration * 0.75);
+        });
+        document.getElementById('blurSlider').addEventListener('input', e => {
+            state.bgBlur = Number(e.target.value);
+            document.getElementById('blurDisplay').textContent = `${state.bgBlur}px`;
+        });
+        document.getElementById('dimSlider').addEventListener('input', e => {
+            state.bgDim = Number(e.target.value) / 100;
+            document.getElementById('dimDisplay').textContent = `%${e.target.value}`;
+        });
+        document.querySelectorAll('.loop-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (btn.dataset.pro === 'true' && !hasProAccess()) return document.getElementById('paywallModal').classList.remove('hidden');
+                document.querySelectorAll('.loop-btn').forEach(b => {
+                    b.classList.remove('border-amber-500', 'bg-amber-500/15', 'text-white', 'font-bold');
+                    b.classList.add('border-zinc-800', 'bg-[#121722]', 'text-zinc-400');
+                });
+                btn.classList.add('border-amber-500', 'bg-amber-500/15', 'text-white', 'font-bold');
+                state.bgLoop = btn.dataset.loop;
+            });
+        });
+        document.getElementById('beatCutCheck').addEventListener('change', e => {
+            if (!hasProAccess()) { e.target.checked = false; return document.getElementById('paywallModal').classList.remove('hidden'); }
+            state.beatCutEnabled = e.target.checked;
+        });
+
+        document.querySelectorAll('.quality-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                if (btn.dataset.pro === 'true' && !hasProAccess()) return document.getElementById('paywallModal').classList.remove('hidden');
+                document.querySelectorAll('.quality-btn').forEach(b => {
+                    b.classList.remove('border-amber-500', 'bg-amber-500/15');
+                    b.classList.add('border-zinc-800', 'bg-[#080a0f]');
+                });
+                btn.classList.remove('border-zinc-800', 'bg-[#080a0f]');
+                btn.classList.add('border-amber-500', 'bg-amber-500/15');
+                state.exportQuality = btn.dataset.q;
+                syncCanvasResolution();
+            });
+        });
+
+        async function saveOrShareVideo(blob, fileName = "beatwave-video.mp4") {
+            if (!window.Capacitor || !window.Capacitor.isNativePlatform()) {
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = fileName;
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
+                return;
+            }
+
+            const { Filesystem } = window.Capacitor.Plugins;
+            const filePath = `BeatWave/${fileName}`;
+            const chunkSize = 1024 * 1024; // 1 MB parçalar halinde yaz (çökmeyi önler)
+
+            const blobToBase64 = (chunk) => new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onloadend = () => resolve(reader.result.split(',')[1]);
+                reader.onerror = reject;
+                reader.readAsDataURL(chunk);
+            });
+
+            for (let offset = 0; offset < blob.size; offset += chunkSize) {
+                const chunk = blob.slice(offset, offset + chunkSize);
+                const base64Chunk = await blobToBase64(chunk);
+
+                if (offset === 0) {
+                    await Filesystem.writeFile({
+                        path: filePath,
+                        data: base64Chunk,
+                        directory: 'DOCUMENTS',
+                        recursive: true
+                    });
+                } else {
+                    await Filesystem.appendFile({
+                        path: filePath,
+                        data: base64Chunk,
+                        directory: 'DOCUMENTS'
+                    });
+                }
+            }
+            alert("✅ Video kaydedildi!\nDosyalarım → Belgeler → BeatWave klasöründe bulabilirsin:\n" + fileName);
+        }
+
+        document.getElementById('exportMp4Btn').addEventListener('click', exportMp4Video);
+        document.getElementById('abortRenderBtn').addEventListener('click', () => { state.abortRender = true; });
+        document.getElementById('downloadAgainBtn').addEventListener('click', async () => {
+            if (!state.exportedFile) return;
+            try {
+                await saveOrShareVideo(state.exportedFile, state.exportedFile.name || "beatwave-video.mp4");
+            } catch (err) {
+                alert("Kaydetme hatası: " + (err.message || err));
+            }
+        });
+        // Paywall & Trial Butonları
+        document.getElementById('openPaywallHeaderBtn').addEventListener('click', () => document.getElementById('paywallModal').classList.remove('hidden'));
+        document.getElementById('bannerUpgradeBtn').addEventListener('click', () => document.getElementById('paywallModal').classList.remove('hidden'));
+        document.getElementById('closePaywallBtn').addEventListener('click', () => document.getElementById('paywallModal').classList.add('hidden'));
+        document.getElementById('interstitialGoProBtn').addEventListener('click', () => {
+            document.getElementById('interstitialModal').classList.add('hidden');
+            document.getElementById('paywallModal').classList.remove('hidden');
+        });
+
+        document.getElementById('buyProBtn').addEventListener('click', () => {
+            state.isLifetimePro = true; state.isTrialActive = false;
+            localStorage.setItem('bw_pro', 'true');
+            document.getElementById('paywallModal').classList.add('hidden');
+            syncPlanUI();
+            showToast(state.lang === 'tr' ? 'Ömür Boyu PRO aktif edildi!' : 'Lifetime PRO unlocked!', '👑');
+        });
+
+        document.getElementById('claimTrialBtn').addEventListener('click', () => {
+            if (!canClaimTrial()) return;
+            state.isTrialActive = true; state.exportQuality = '1080p60';
+            localStorage.setItem('bw_trial', 'true');
+            document.getElementById('paywallModal').classList.add('hidden');
+            syncPlanUI();
+            showToast(state.lang === 'tr' ? '15 Günlük Pro Deneme başladı (Filigranlı).' : '15-Day Pro Trial active (Watermarked).', '🎁');
+        });
+
+        document.getElementById('restorePurchasesBtn').addEventListener('click', () => showToast('Google Play satın alımları kontrol edildi.', '🔄'));
+        document.getElementById('resetTestStateBtn').addEventListener('click', () => {
+            localStorage.clear();
+            state.isLifetimePro = false; state.isTrialActive = false; state.lastTrialAt = 0; state.freeExports = 0;
+            state.styleId = 'circularHalo'; state.exportQuality = '720p30';
+            syncPlanUI();
+            showToast('Ücretsiz başlangıç moduna dönüldü.', '🧹');
+        });
+
+        function fmtTime(s) {
+            if (isNaN(s) || !isFinite(s)) return '00:00';
+            return `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+        }
+        function updatePlayIcons(playing) {
+            document.getElementById('playIcon').classList.toggle('hidden', playing);
+            document.getElementById('pauseIcon').classList.toggle('hidden', !playing);
+        }
+
+        document.getElementById('audioInput').addEventListener('change', e => {
+            const statusEl = document.getElementById('loadedAudioName');
+            const f = e.target.files && e.target.files[0];
+
+            if (!f) {
+                statusEl.textContent = 'HATA: Dosya seçici boş döndü (files[0] yok)';
+                return;
+            }
+
+            try {
+                statusEl.textContent = f.name;
+                state.audioFile = f;
+                const clean = f.name.replace(/\.[^/.]+$/, '');
+                state.audioBaseName = clean.replace(/[^a-zA-Z0-9_-]/g, '_');
+
+                const titleInput = document.getElementById('mainTitleInput');
+                if (titleInput) titleInput.value = clean.toUpperCase();
+                state.mainTitle = clean.toUpperCase();
+
+                if (state.isDemoBeatPlaying) toggleDemoBeat();
+                ensureAudioGraph();
+
+                audioEl.src = URL.createObjectURL(f);
+                audioEl.load();
+                audioEl.play()
+                    .then(() => updatePlayIcons(true))
+                    .catch(err => {
+                        updatePlayIcons(false);
+                        statusEl.textContent = f.name + ' (Oynatma: ' + err.name + ')';
+                    });
+            } catch (err) {
+                statusEl.textContent = 'HATA: ' + err.name + ' - ' + err.message;
+            }
+        });
+
+        document.getElementById('demoBeatBtn').addEventListener('click', toggleDemoBeat);
+        document.getElementById('playPauseBtn').addEventListener('click', () => {
+            ensureAudioGraph();
+            if (state.isDemoBeatPlaying) return toggleDemoBeat();
+            if (!audioEl.src) return toggleDemoBeat();
+            if (audioEl.paused) { audioEl.play(); updatePlayIcons(true); }
+            else { audioEl.pause(); updatePlayIcons(false); }
+        });
+        audioEl.addEventListener('loadedmetadata', () => {
+            document.getElementById('timeTotal').textContent = fmtTime(audioEl.duration);
+            document.getElementById('seekBar').max = audioEl.duration;
+        });
+        audioEl.addEventListener('timeupdate', () => {
+            const sb = document.getElementById('seekBar');
+            if (!sb.matches(':active')) sb.value = audioEl.currentTime;
+            document.getElementById('timeCurrent').textContent = fmtTime(audioEl.currentTime);
+        });
+        audioEl.addEventListener('ended', () => updatePlayIcons(false));
+        document.getElementById('seekBar').addEventListener('input', e => { if (audioEl.src) audioEl.currentTime = e.target.value; });
+
+        syncPlanUI();
+        updateSelectionHud();
+        requestAnimationFrame(animationLoop);
+    </script>
+</body>
+</html>
